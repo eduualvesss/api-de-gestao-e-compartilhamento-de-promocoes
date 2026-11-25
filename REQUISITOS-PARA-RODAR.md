@@ -13,9 +13,9 @@
 
 ## 1. Runtime e Ferramentas Necessárias
 
-- [x] **Java JDK 17+ (compatível com JDK 17 a 26):**
-  - Configurado `<java.version>17</java.version>` em `pom.xml:15`.
-  - **Estado atual no host:** Instalado `Java 26.0.2.1` (`C:\Program Files\Java\jdk-26.0.2.1`) e `jdk-25.0.4`. Compilação `--release 17` e testes Surefire (`pom.xml:56-62`) validados com sucesso.
+- [x] **Java JDK 25 LTS:**
+  - Configurado `<java.version>25</java.version>` em `pom.xml`.
+  - **Ambiente de upgrade:** Eclipse Temurin `25.0.5.1` instalado localmente; compilação e testes validados com sucesso.
 - [x] **Apache Maven 3.9+:**
   - **Estado atual no host:** Não está no `PATH` global, mas está disponível localmente em `.\maven_dir\apache-maven-3.9.9\bin\mvn.cmd` (`v3.9.9`).
 - [ ] **PostgreSQL 16+ (Serviço 3 — Produção/Conjunto Completo):**
@@ -39,7 +39,7 @@
   - `org.postgresql:postgresql` (`42.7.4`, `scope=runtime`, `pom.xml:34-38`)
   - `com.h2database:h2` (`2.2.224`, alterado para `scope=runtime` em `pom.xml:39-43` para viabilizar o perfil `local`)
   - `spring-boot-starter-test` (`3.3.4`, `scope=test`, `pom.xml:44-48`)
-  - `maven-surefire-plugin` configurado com `-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading` (`pom.xml:56-62`) para compatibilidade com JDK 25/26.
+  - `maven-surefire-plugin` configurado com `-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading` (`pom.xml:56-62`) para compatibilidade com JDK 25.
 - [x] **Comando exato para baixar e compilar todas as dependências da API de Gestão/Busca:**
   ```powershell
   .\maven_dir\apache-maven-3.9.9\bin\mvn.cmd dependency:resolve test-compile

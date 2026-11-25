@@ -128,27 +128,31 @@ services:
       - promo-net
 
   # ----------------------------------------------------------------------------
-  # SERVIÇO 2: API DE FILTROS (Premissa Arquitetural - Fora deste repositório)
-  # Habilitado com --profile full-pipeline quando ../api-filtros existir
+  # SERVIÇO 2: API DE FILTROS (./api-filtros)
+  # Habilitado com --profile full-pipeline
   # ----------------------------------------------------------------------------
   api-filtros:
     profiles: ["full-pipeline"]
     build:
-      context: ../api-filtros
+      context: ./api-filtros
     container_name: promo-api-filtros
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      SERVER_PORT: 8081
-      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-catalogo}
-      DB_USERNAME: ${POSTGRES_USER:-postgres}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      FILTER_SERVER_PORT: 8081
+      SPRING_PROFILES_ACTIVE: ${FILTER_SPRING_PROFILES_ACTIVE:-prod}
+      FILTER_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-catalogo}
+      FILTER_DB_USERNAME: ${POSTGRES_USER:-postgres}
+      FILTER_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      FILTER_JPA_DDL_AUTO: validate
       FILTER_INTERNAL_API_KEY: ${FILTER_INTERNAL_API_KEY}
+      FILTER_BLOCK_SANDBOX_OFFERS: ${FILTER_BLOCK_SANDBOX_OFFERS:-true}
       FILTER_MIN_REAL_DISCOUNT_PCT: ${FILTER_MIN_REAL_DISCOUNT_PCT:-15.0}
       FILTER_MIN_RATING: ${FILTER_MIN_RATING:-4.2}
       FILTER_MIN_STOCK: ${FILTER_MIN_STOCK:-3}
+      SHARE_API_ENABLED: ${SHARE_API_ENABLED:-false}
       SHARE_API_BASE_URL: http://api-compartilhamento:8082
       SHARE_INTERNAL_API_KEY: ${SHARE_INTERNAL_API_KEY:-}
     ports:

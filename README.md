@@ -3,7 +3,7 @@
 Este é o backend REST para o motor de um e-commerce, projetado para lidar com **Produtos (Físicos e Digitais)**, **Estoque**, **Promoções/Cupons (Padrão Strategy)** e organização em **Catálogos**.
 
 ## 🛠 Tecnologias e Arquitetura
-- **Java 17**
+- **Java 25 LTS**
 - **Spring Boot 3.3** (Web, Data JPA, Validation)
 - **PostgreSQL** (Persistência)
 - **H2 Database** (Configurado para ambiente de testes)
@@ -20,7 +20,7 @@ Este é o backend REST para o motor de um e-commerce, projetado para lidar com *
 ## 🚀 Como Executar Localmente
 
 ### 1. Pré-requisitos
-- Ter o **Java 17+** instalado.
+- Ter o **JDK 25** instalado para compilar e executar a aplicação.
 - Ter o **PostgreSQL** rodando localmente.
 - O banco de dados definido na aplicação se chama `catalogo`, mas pode ser ajustado no `application.properties`.
 
