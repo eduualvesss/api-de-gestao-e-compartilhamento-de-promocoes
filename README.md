@@ -70,3 +70,13 @@ A API estará rodando por padrão na porta **8080** (http://localhost:8080).
 - `POST /catalogos/{id}/produtos` - Insere um produto em um catálogo.
 - `DELETE /catalogos/{id}/produtos?sku=ABC` - Remove um produto.
 - `PATCH /catalogos/{id}/produtos` - Reordena o produto no catálogo.
+
+## 🛍️ Vitrine Achôu (front-end)
+A pasta [`achou-vitrine/`](achou-vitrine/README.md) contém a vitrine pública que exibe as promoções coletadas pelo pipeline. Ela lê as ofertas aprovadas da API de Filtros (`/api/v1/filter/offers`) ou as ofertas brutas da API de Busca (`/ofertas/busca`) por meio de um proxy Node.js, sem dependências externas:
+
+```powershell
+cd achou-vitrine
+npm ci
+$env:API_URL = 'http://localhost:8081/api/v1/filter/offers?status=APPROVED&onlyNotExpired=true&size=100'
+npm start   # http://localhost:3000 (sem API_URL, roda em modo demonstração)
+```
