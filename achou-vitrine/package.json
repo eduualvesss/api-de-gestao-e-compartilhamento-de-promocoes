@@ -1,0 +1,1 @@
+{"name":"achou-vitrine","version":"2.0.0","private":true,"type":"module","scripts":{"dev":"node --watch server.mjs","start":"node server.mjs","test":"node --test","build":"node --check server.mjs && node --check public/app.js && node --check public/domain.js"},"engines":{"node":">=20"}}
