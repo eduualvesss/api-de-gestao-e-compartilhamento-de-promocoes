@@ -1,1 +1,142 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Achôu — curadoria de ofertas para comprar com informação."><title>Achôu. | Seu próximo achado</title><link rel="icon" href="/images/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head><body><header><div class="nav wrap"><a class="brand" href="/"><img src="/images/logo.svg" alt="Achôu — ofertas e promoções"></a><label class="search"><span>⌕</span><input id="q" type="search" placeholder="O que você quer achar hoje?" aria-label="Buscar ofertas"></label><button id="saved" class="outline" aria-pressed="false">♡ Salvos <span id="count">0</span></button></div></header><main class="wrap"><section class="hero"><div><p class="eyebrow">CURADORIA INTELIGENTE DE OFERTAS</p><h1>Achou,<br><em>economizou!</em></h1><p>As melhores oportunidades em um só lugar. Compare, descubra e compre com inteligência.</p><a class="primary" href="#vitrine">Explorar ofertas ↗</a></div><div class="hero-art" aria-hidden="true"><img src="/images/hero.svg" alt=""></div></section><p id="mode" role="status" class="notice">Carregando ofertas…</p><section class="category-bar" id="categories" aria-label="Categorias"></section><section id="vitrine" class="catalog"><aside><div class="filterhead"><h2>Filtros</h2><button id="clear" class="link">Limpar</button></div><label>Loja<select id="store"></select></label><label>Tipo de oferta<select id="type"></select></label><label>Risco<select id="risk"></select></label><label>Desconto mínimo <output id="discountValue">0%</output><input id="discount" type="range" min="0" max="90" step="5" value="0"></label><div class="explain"><strong>Preço não é tudo.</strong><p>Os níveis de risco são indicadores, não garantias de segurança.</p></div></aside><div class="results"><div class="resulthead"><div><p class="eyebrow">O GARIMPO DO DIA</p><h2 id="heading">Ofertas selecionadas</h2><p id="total" aria-live="polite"></p></div><label>Ordenar<select id="sort"><option value="heat">Mais quentes</option><option value="price">Menor preço</option><option value="discount">Maior desconto</option><option value="recent">Mais recentes</option></select></label></div><button id="hot" class="chip" aria-pressed="false">♨ Só ofertas quentes</button><div id="cards" class="cards"></div><button id="more" class="outline" hidden>Mostrar mais</button></div></section></main><footer><div class="wrap"><strong class="brand"><img src="/images/logo.svg" alt="Achôu — ofertas e promoções"></strong><p>Encontrar é bom. Escolher bem é melhor.</p><p>A Achôu não realiza vendas. Preços e disponibilidade podem mudar na loja.</p></div></footer><dialog id="detail"><button id="close" class="outline">Fechar ×</button><div id="detailBody"></div></dialog></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Achôu — curadoria de ofertas para comprar com informação.">
+<meta name="theme-color" content="#b7ff3c">
+<title>Achôu. | Seu próximo achado</title>
+<link rel="icon" href="/images/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#vitrine">Pular para as ofertas</a>
+
+<header class="site-header" id="siteHeader">
+  <div class="nav wrap">
+    <a class="brand" href="/"><img src="/images/logo.svg" alt="Achôu — ofertas e promoções" width="205" height="68"></a>
+    <label class="search">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="O que você quer achar hoje?" aria-label="Buscar ofertas" autocomplete="off" enterkeyhint="search">
+      <kbd aria-hidden="true">/</kbd>
+    </label>
+    <button id="saved" class="saved-btn" type="button" aria-pressed="false">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+      <span class="saved-label">Salvos</span> <span id="count" class="count">0</span>
+    </button>
+  </div>
+</header>
+
+<button id="fresh" class="fresh" type="button" hidden></button>
+
+<main class="wrap">
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="pulse" aria-hidden="true"></span>CURADORIA INTELIGENTE DE OFERTAS</p>
+      <h1 id="heroTitle"><span class="h1-line">Achou,</span><span class="h1-line"><em>economizou!</em></span></h1>
+      <p class="lead">As melhores oportunidades em um só lugar. Compare, descubra e compre com inteligência.</p>
+      <div class="hero-actions">
+        <a class="btn btn-plum" href="#vitrine">Explorar ofertas <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+        <button id="heroHot" class="btn btn-ghost-plum" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-7-2.7-7-6.5 0-3.4 2.5-5.3 3.5-8.5 1.6 1.4 2.4 3 2.5 4.5C12.5 9 13.5 6.5 13 3c3.5 2.3 6 6.3 6 11 0 4-3 7-7 7z"/></svg> Só as quentes</button>
+      </div>
+      <div class="stats" aria-live="polite">
+        <div class="stat"><strong id="statTotal"><span class="sk sk-num"></span></strong><span>ofertas ativas</span></div>
+        <div class="stat"><strong id="statMax"><span class="sk sk-num"></span></strong><span>maior desconto</span></div>
+        <div class="stat"><strong id="statStores"><span class="sk sk-num"></span></strong><span>lojas</span></div>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <svg class="hero-svg" viewBox="0 0 440 320">
+        <defs><linearGradient id="tagGrad" x2="1" y2="1"><stop stop-color="#ff9b78"/><stop offset="1" stop-color="#ff6046"/></linearGradient></defs>
+        <circle class="hs-ring" cx="382" cy="320" r="170" fill="none" stroke="#5A0E5E" stroke-width="2" stroke-dasharray="3 11" stroke-linecap="round" opacity=".45"/>
+        <circle class="hs-blob" cx="382" cy="320" r="130" fill="#5A0E5E"/>
+        <g class="hs-coin"><circle cx="372" cy="62" r="26" fill="#5A0E5E"/><g fill="none" stroke="#B7FF3C" stroke-width="4.5" stroke-linecap="round"><circle cx="364" cy="54" r="4.5"/><circle cx="380" cy="70" r="4.5"/><path d="M363 72l18-20"/></g></g>
+        <g transform="translate(215 154) rotate(26)">
+          <g class="hs-tag">
+            <path d="M-70-90H35L94-31V95Q94 110 79 110H-70Q-85 110-85 95V-75Q-85-90-70-90Z" fill="#3E0741" opacity=".28" transform="translate(10 11)"/>
+            <path d="M-70-90H35L94-31V95Q94 110 79 110H-70Q-85 110-85 95V-75Q-85-90-70-90Z" fill="url(#tagGrad)"/>
+            <circle cx="40" cy="-55" r="11" fill="#5A0E5E"/>
+            <path class="hs-string" d="M40-55C15-100 55-151 88-126S91-61 40-55" stroke="#5A0E5E" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <g fill="none" stroke="#FFF8EE" stroke-width="12" stroke-linecap="round"><circle cx="-31" cy="-13" r="15"/><circle cx="38" cy="62" r="15"/><path d="M-35 66L42-13"/></g>
+          </g>
+        </g>
+        <g class="hs-sparks" stroke="#5A0E5E" stroke-width="10" stroke-linecap="round"><path d="M88 72L75 51"/><path d="M60 106l-25-8"/><path d="M119 53l-4-26"/></g>
+      </svg>
+    </div>
+  </section>
+
+  <p id="mode" role="status" class="status loading"><span class="dot"></span><span>Buscando as ofertas coletadas…</span></p>
+
+  <nav class="category-bar" id="categories" aria-label="Categorias">
+    <span class="sk sk-chip"></span><span class="sk sk-chip"></span><span class="sk sk-chip"></span><span class="sk sk-chip"></span><span class="sk sk-chip"></span>
+  </nav>
+
+  <section id="vitrine" class="catalog">
+    <aside id="filters" class="filters" aria-label="Filtros">
+      <div class="filterhead">
+        <h2>Filtros</h2>
+        <button id="clear" class="link" type="button">Limpar</button>
+        <button id="filtersToggle" class="filters-toggle" type="button" aria-expanded="false" aria-controls="filterBody">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg> <span>Mostrar</span>
+        </button>
+      </div>
+      <div class="filter-body" id="filterBody">
+        <div class="filter-inner">
+          <label class="field"><span class="field-label">Loja</span><span class="select"><select id="store"></select></span></label>
+          <label class="field"><span class="field-label">Tipo de oferta</span><span class="select"><select id="type"></select></span></label>
+          <label class="field"><span class="field-label">Risco</span><span class="select"><select id="risk"></select></span></label>
+          <label class="field"><span class="field-label">Desconto mínimo <output id="discountValue">0%</output></span><input id="discount" type="range" min="0" max="90" step="5" value="0"></label>
+          <div class="explain">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.7 7 9 4-1.3 7-4.6 7-9V6z"/></svg>
+            <div><strong>Preço não é tudo.</strong><p>Os níveis de risco são indicadores, não garantias de segurança.</p></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="results">
+      <div class="resulthead">
+        <div>
+          <p class="eyebrow">O GARIMPO DO DIA</p>
+          <h2 id="heading">Ofertas selecionadas</h2>
+          <p id="total" class="total" aria-live="polite"><span class="sk sk-line w-140"></span></p>
+        </div>
+        <label class="field sort"><span class="field-label">Ordenar</span><span class="select"><select id="sort"><option value="heat">Mais quentes</option><option value="price">Menor preço</option><option value="discount">Maior desconto</option><option value="recent">Mais recentes</option></select></span></label>
+      </div>
+      <div class="toolbar">
+        <button id="hot" class="chip chip-hot" type="button" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-7-2.7-7-6.5 0-3.4 2.5-5.3 3.5-8.5 1.6 1.4 2.4 3 2.5 4.5C12.5 9 13.5 6.5 13 3c3.5 2.3 6 6.3 6 11 0 4-3 7-7 7z"/></svg> Só ofertas quentes</button>
+        <div id="active" class="active-filters" aria-label="Filtros ativos"></div>
+      </div>
+      <div id="cards" class="cards" aria-busy="true">
+        <div class="offer sk-card" aria-hidden="true"><div class="sk sk-media"></div><div class="sk-body"><span class="sk sk-line w-40"></span><span class="sk sk-line w-90"></span><span class="sk sk-line w-60"></span><span class="sk sk-line w-50 tall"></span><span class="sk sk-btn"></span></div></div>
+        <div class="offer sk-card" aria-hidden="true"><div class="sk sk-media"></div><div class="sk-body"><span class="sk sk-line w-40"></span><span class="sk sk-line w-90"></span><span class="sk sk-line w-60"></span><span class="sk sk-line w-50 tall"></span><span class="sk sk-btn"></span></div></div>
+        <div class="offer sk-card" aria-hidden="true"><div class="sk sk-media"></div><div class="sk-body"><span class="sk sk-line w-40"></span><span class="sk sk-line w-90"></span><span class="sk sk-line w-60"></span><span class="sk sk-line w-50 tall"></span><span class="sk sk-btn"></span></div></div>
+        <div class="offer sk-card" aria-hidden="true"><div class="sk sk-media"></div><div class="sk-body"><span class="sk sk-line w-40"></span><span class="sk sk-line w-90"></span><span class="sk sk-line w-60"></span><span class="sk sk-line w-50 tall"></span><span class="sk sk-btn"></span></div></div>
+        <div class="offer sk-card" aria-hidden="true"><div class="sk sk-media"></div><div class="sk-body"><span class="sk sk-line w-40"></span><span class="sk sk-line w-90"></span><span class="sk sk-line w-60"></span><span class="sk sk-line w-50 tall"></span><span class="sk sk-btn"></span></div></div>
+        <div class="offer sk-card" aria-hidden="true"><div class="sk sk-media"></div><div class="sk-body"><span class="sk sk-line w-40"></span><span class="sk sk-line w-90"></span><span class="sk sk-line w-60"></span><span class="sk sk-line w-50 tall"></span><span class="sk sk-btn"></span></div></div>
+      </div>
+      <button id="more" class="btn btn-outline more" type="button" hidden>Mostrar mais</button>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <span class="brand footer-brand"><img src="/images/logo.svg" alt="Achôu — ofertas e promoções" width="170" height="57"></span>
+      <p class="footer-tag">Encontrar é bom. <em>Escolher bem é melhor.</em></p>
+    </div>
+    <p class="footer-note">A Achôu não realiza vendas. Preços e disponibilidade podem mudar na loja.</p>
+  </div>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<button id="backTop" class="back-top" type="button" aria-label="Voltar ao topo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+
+<dialog id="detail" class="detail" aria-labelledby="detailTitle">
+  <button id="close" class="icon-btn close" type="button" aria-label="Fechar detalhes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <div id="detailBody" class="detail-body"></div>
+</dialog>
+</body>
+</html>

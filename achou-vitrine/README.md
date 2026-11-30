@@ -1,95 +1,96 @@
-# Achôu — documentação técnica v2.0
+# Achôu — vitrine de promoções (v3)
 
 ## 1. Objetivo
-Vitrine pública de promoções curadas, sem checkout próprio. A aplicação informa o risco recebido do back-end e encaminha o consumidor à loja original quando existe link válido. Não coleta ofertas diretamente nem calcula reputação de vendedores. A versão inicial funciona com oito registros fictícios claramente identificados.
+Vitrine pública das promoções coletadas pelo pipeline deste repositório (Serviço 1, API de Busca; Serviço 2, API de Filtros). Não tem checkout próprio: mostra a oferta, explica o risco recebido do back-end e encaminha o consumidor à loja (link de afiliado quando existir). Sem `API_URL`, roda em **modo demonstração** com oito ofertas fictícias claramente identificadas.
 
 ## 2. Executar no Windows (VS Code)
-Requisitos: Node.js 20 ou superior (testado com 22.16.0), npm e navegador. Extraia o ZIP, abra a pasta `achou` no VS Code e execute no PowerShell:
+Requisitos: Node.js 20 ou superior (testado com 22 e 24) e um navegador. Não há dependências externas.
 
 ```powershell
+cd achou-vitrine
 npm ci
-npm run dev
+npm run dev        # recarrega o servidor ao salvar; ou: npm start
 ```
 
-Abra http://localhost:3000 no navegador. Para encerrar, pressione Ctrl+C. Para executar sem recarregamento do servidor, use `npm start`. Para trocar a porta: `$env:PORT = '3001'` antes de iniciar. Não é necessário instalar PostgreSQL, SQL Server ou Java para o modo demonstração.
+Abra http://localhost:3000. Para outra porta: `$env:PORT = '3001'` antes de iniciar.
 
-## 3. Arquitetura e decisões
-Navegador → servidor Node.js da vitrine → API Java de consultas → camada de gestão/banco SQL Server (arquitetura esperada, não verificada).
+## 3. Integração com as APIs do pipeline
+O navegador fala só com o servidor da vitrine (`GET /api/offers`). O servidor consulta a API configurada, **adapta** a resposta (`src/adapter.mjs`) e nunca expõe ao navegador a URL nem a chave do back-end.
 
-Foi escolhido HTML semântico, CSS e JavaScript modular com Node.js nativo para reduzir dependências e permitir execução imediata. Não é Next.js/React; a migração para essa stack pode ser feita posteriormente. O servidor funciona como intermediário de mesma origem e não expõe a URL do back-end ao navegador. Não existe acesso direto ao banco. A API é consultada uma vez por carregamento da página; filtragem e paginação visual são locais, adequadas a um catálogo inicial pequeno. Para produção com muitos registros, implementar busca e paginação no servidor.
+| Variável | Para quê | Padrão |
+|---|---|---|
+| `API_URL` | Endpoint completo de onde ler as ofertas | vazio = modo demo |
+| `API_KEY` | Enviada como `X-Internal-Api-Key` (exigida pela API de Filtros quando `FILTER_INTERNAL_API_KEY` está definida) | vazio |
+| `CACHE_MS` | Cache da resposta no servidor, para que o polling dos navegadores não sobrecarregue os conectores | `20000` |
+| `PORT` | Porta da vitrine | `3000` |
 
-| Arquivo | Responsabilidade |
-|---|---|
-| server.mjs | HTTP, arquivos estáticos, proxy de leitura, timeout e validação |
-| public/index.html | Estrutura semântica da interface |
-| public/style.css | Identidade visual e responsividade |
-| public/app.js | Estado, eventos, cards, favoritos e detalhes |
-| public/domain.js | Validação, descontos, filtros, ordenação e links |
-| src/demo.mjs | Dados fictícios para execução independente |
-| tests/domain.test.mjs | Testes unitários do domínio |
-| package.json / package-lock.json | Comandos e versão reproduzível |
-
-## 4. Identidade visual
-Ameixa #5A0E5E, lima #B7FF3C, off-white #FFF8EE e coral #FF7A59. Logo SVG recriado a partir do conceito aprovado: lupa com etiqueta de desconto e percentual. Tipografia de sistema, banner vetorial e oito imagens ilustrativas geradas por IA, armazenadas em WebP. Não representam anúncios ou produtos reais de lojas. Imagens HTTPS reais podem ser fornecidas pela API.
-
-## 5. Requisitos implementados
-- RF01: listagem de ofertas e estados de carregamento, vazio e erro.
-- RF02: pesquisa textual por produto, loja ou categoria, sem distinção de acentos.
-- RF03: filtros combináveis por categoria, loja, tipo, risco e desconto mínimo.
-- RF04: ordenação por calor, preço crescente, desconto ou atualização.
-- RF05: ofertas quentes (heat >= 80, regra provisória).
-- RF06: detalhes com justificativa de risco e horário de atualização.
-- RF07: redirecionamento HTTPS para URL fornecida no modo integrado.
-- RF08: ocultar ofertas expiradas quando expiresAt é informado.
-- RF09: favoritos locais por navegador, sem cadastro.
-- RF10: exibir mais resultados em lotes de 12.
-- RNF01: layout responsivo, controles nativos, foco visível e rótulos acessíveis.
-- RNF02: timeout de oito segundos, validação de registros e tratamento de erro sem fallback silencioso para dados falsos.
-
-## 6. Integração com Java
-O contrato abaixo é uma proposta, não o contrato confirmado do seu projeto. Configure o endereço completo do endpoint de consulta, por exemplo:
-
+**Recomendado: ofertas aprovadas pela API de Filtros (Serviço 2, porta 8081).**
 ```powershell
-$env:API_URL = 'http://localhost:8080/api/promocoes'
+$env:API_URL = 'http://localhost:8081/api/v1/filter/offers?status=APPROVED&onlyNotExpired=true&onlyInStock=true&size=100'
+$env:API_KEY = '<mesma chave de FILTER_INTERNAL_API_KEY>'
 npm start
 ```
 
-Para voltar ao modo demo, encerre o servidor e execute `Remove-Item Env:API_URL` antes de reiniciar. A variável é lida do ambiente do processo; não há carregamento automático de .env. O endpoint `/api/offers` da vitrine aceita GET e retorna `{ "mode": "live", "offers": [...] }`. A origem Java deve retornar um array ou objeto com `offers`. Caso o contrato real seja diferente, criar um adaptador no servidor (por exemplo, converter `precoAtual` em `price`). Autenticação da API e paginação de origem ainda não implementadas.
-
-Exemplo de registro aceito (fictício):
-
-```json
-{
-  "id": "123",
-  "title": "Fone Bluetooth",
-  "store": "Amazon",
-  "category": "Eletrônicos",
-  "type": "Desconto direto",
-  "originalPrice": 399.90,
-  "price": 259.90,
-  "risk": "BAIXO",
-  "riskReason": "Indicadores favoráveis informados pela curadoria",
-  "heat": 90,
-  "updatedAt": "2026-11-30T15:00:00Z",
-  "expiresAt": null,
-  "url": null,
-  "imageUrl": null
-}
+**Alternativa: ofertas brutas da API de Busca (Serviço 1, porta 8080), sem crivo antifraude.**
+```powershell
+$env:API_URL = 'http://localhost:8080/ofertas/busca?limite=50'
+npm start
 ```
 
-Preços em reais (número positivo; preço original >= atual). ID estável e único; datas ISO 8601 com fuso; `expiresAt` opcional; `url` e `imageUrl` opcionais em HTTPS. `heat` recomendado entre 0 e 100. `risk` aceita BAIXO, MODERADO, ALTO ou INDETERMINADO. A justificativa deve vir da API. A vitrine não inventa reputação real nem transforma falta de informação automaticamente em fraude. O back-end deve definir critérios auditáveis de risco e validar preços originais, lojas, vendedores e URLs. O proxy rejeita respostas incompatíveis com erro 502. O filtro de HTTPS não comprova que o domínio pertence à loja: antes de produção, validar domínios permitidos no back-end e no proxy.
+No perfil `local` da API de Busca, o simulador de contrato da API de Filtros também responde em `:8081/api/v1/filter/offers` (formato `{totalApproved, offers}`). A vitrine aceita esse formato. Para voltar ao modo demo: `Remove-Item Env:API_URL` e reinicie.
 
-## 7. Testes e verificação
-Execute `npm test` (10 testes de domínio) e `npm run build` (verificação sintática, sem compilador ou bundler). Na entrega: 10/10 testes passaram, verificação sintática passou, GET da página inicial e GET de /api/offers em modo demo responderam com sucesso, retornando oito ofertas. Não foi testado em navegador gráfico, dispositivos reais ou com o back-end Java/SQL Server. Validação manual recomendada: combinar filtros, salvar e recarregar favoritos, abrir detalhes, testar teclado, largura móvel, API fora do ar e ofertas expiradas.
+### Formatos aceitos (detectados registro a registro)
+- `Page<OfertaFiltradaResponse>` da API de Filtros (`content: [...]`, campos planos);
+- `AggregatedSearchResponse` da API de Busca e o simulador (`offers: UnifiedOffer[]`, campos aninhados);
+- o contrato nativo da vitrine e nomes em português (`precoAtual`, `titulo`, `loja`…), preços como `"R$ 1.299,90"`, datas ISO, epoch ou `LocalDateTime` em array.
 
-## 8. Publicação e próximos passos
-Não publicar dados fictícios como reais. Configurar API_URL em ambiente de produção, HTTPS, limites de requisições e resposta, cache, logs, monitoramento, política de privacidade e validação de domínios. Confirmar direitos de uso de imagens, preços e dados das lojas. Não versionar credenciais, .env ou node_modules. Comparação entre lojas, histórico de preços, alertas, login, afiliados e ranking de risco completo ficam para futuras versões, condicionados aos dados reais. O projeto ainda não é uma implantação de produção auditada.
+### Mapeamento principal
+| Vitrine | API de Filtros | API de Busca (`UnifiedOffer`) |
+|---|---|---|
+| `price` / `originalPrice` | `currentPrice` / `originalPrice` | `pricing.currentPrice` / `pricing.originalPrice` |
+| `store` | `retailer` (`MERCADO_LIVRE` → "Mercado Livre") | `retailer` |
+| `category` | `canonicalCategory` (normalizada: `ELETRONICOS` → "Eletrônicos") | `category.canonicalCategory` |
+| `heat` (calor) | `qualityScore` (0–100) | não informado (medidor oculto) |
+| `url` | `urlAffiliate`, senão `urlOriginal` | idem |
+| `updatedAt` / `expiresAt` | `updatedAt`, `evaluatedAt`, `collectedAt` / `expiresAt` | `timestamps.collectedAt` / `timestamps.expiresAt` |
+| extras | `pixOrCashPrice`, `freeShipping`, `averageStars`, `reviewsCount`, `soldCount`, `sellerName`, `isOfficialStore`, `couponCode`, `historicalLowestPrice90d`, `historicalMedianPrice30d`, `realDiscountPercentage`, `realDiscountVerified`, `isInternational`, `estimatedImportTax`, `effectiveCostBrl`, `availableQuantity` | equivalentes em `pricing`, `coupon`, `rating`, `seller`, `shipping`, `stock` |
 
-## Atualização v2 — imagens e marca
+### Risco (regra provisória, a confirmar com o time do back-end)
+A vitrine não inventa reputação: o risco sai dos critérios auditáveis do próprio filtro.
 
-- `public/images/logo.svg`: logotipo; `mark.svg`: ícone de aba; `hero.svg`: arte do banner.
-- Oito arquivos WebP locais, associados pelo campo `imageUrl` em `src/demo.mjs`.
-- Para trocar uma foto, substitua o WebP correspondente mantendo o nome, ou use uma URL HTTPS em `imageUrl`. Para novo arquivo local, use `/images/nome.webp` (letras minúsculas, números e hífen).
-- O servidor entrega SVG e WebP locais; links de compra continuam restritos a HTTPS e indisponíveis em demo.
-- O front-end retorna ao ícone vetorial se a imagem falhar.
-- Não é necessário baixar imagens nem instalar dependências externas.
+| Situação no back-end | Risco exibido |
+|---|---|
+| `filterStatus = APPROVED` e `realDiscountVerified = true` | Baixo |
+| `APPROVED` sem histórico para verificar o desconto (cold start) | Moderado |
+| Sem veredito do filtro (ex.: API de Busca) | Indeterminado |
+| `REJECTED` ou `EXPIRED` | **não é exibida** |
+| Campo `risk`/`risco` explícito na resposta | usa o valor informado |
+
+A justificativa é montada com os dados recebidos (nota de qualidade, desconto real, vendedor, avaliações). Ofertas `dataSourceMode = SANDBOX` recebem o selo "Sandbox" e o aviso de que não são reais. Registros inválidos são descartados individualmente (`rejected`), sem derrubar a vitrine. Se nenhum registro for válido, ou a API estiver fora do ar, o proxy responde 502 e a tela mostra o erro com "Tentar novamente".
+
+## 4. Arquivos
+| Arquivo | Responsabilidade |
+|---|---|
+| `server.mjs` | HTTP, arquivos estáticos, CSP, proxy de leitura com timeout, chave interna e cache |
+| `src/adapter.mjs` | Adaptação dos formatos do pipeline para o contrato da vitrine |
+| `src/demo.mjs` | Dados fictícios do modo demonstração |
+| `public/domain.js` | Validação, descontos, filtros, ordenação, links e mensagens atrativas |
+| `public/app.js` | Estado, cards, modal, animações, favoritos e atualização ao vivo |
+| `public/style.css` | Identidade visual, skeletons, animações e responsividade |
+| `public/index.html` | Estrutura semântica (hero, filtros, vitrine, modal) |
+| `tests/*.test.mjs` | Testes de domínio e do adaptador com os formatos reais |
+
+## 5. Interface
+- **Identidade:** o verde-lima `#B7FF3C` é a cor protagonista (hero, botões principais, selos de desconto). O roxo `#5A0E5E` é o contraste do verde e entra como elemento: títulos do hero, preços em destaque, mensagens e ícones. Base off-white, coral `#FF7A59` para calor e urgência.
+- **Mensagem atrativa por oferta**, derivada só de dados recebidos: "Menor preço dos últimos 90 dias!" (histórico), "Desconto real de X%, confirmado pelo histórico", variações por faixa de desconto, "Use o cupom CÓDIGO", "Últimas N unidades", frete grátis, loja oficial, nota, vendidos, preço no Pix ou parcelamento e imposto de importação estimado (em destaque).
+- **Movimento:** skeleton com shimmer durante a carga; cards entrando em cascata; reordenação suave ao filtrar (View Transitions); imagens com fade-in; modal animado (bottom sheet no celular); toasts; contadores animados; contagem regressiva de expiração; aviso "N novas ofertas" quando a API traz novidades (consulta a cada 60 s, pausada com a aba oculta).
+- **Acessibilidade:** respeita `prefers-reduced-motion`, foco visível, `/` foca a busca, `Esc` fecha o modal, rótulos ARIA, contraste AA nos textos.
+
+## 6. Testes e verificação
+`npm test` roda 22 testes (domínio, mensagens, adaptador com fixtures no formato de `OfertaFiltradaResponse` e `UnifiedOffer`). `npm run build` faz a verificação sintática. Antes do PR, a vitrine também foi exercitada no Chrome (desktop e mobile emulado em 390 px) contra mocks com os formatos reais das duas APIs: carga com skeleton, filtros, busca, favoritos, modal, nova oferta ao vivo, sandbox e API fora do ar, sem erros de console nem violações de CSP. **Ainda não foi testada com os serviços Java rodando de verdade.**
+
+## 7. Próximos passos
+- Confirmar com o back-end a regra de risco acima, ou expor um campo de risco explícito.
+- Paginação e busca no servidor quando o volume de ofertas crescer (hoje lê uma página de até 100).
+- Validar domínios permitidos de `url`/`imageUrl` no back-end e no proxy (hoje só se exige HTTPS).
+- Não publicar dados fictícios ou SANDBOX como reais; configurar HTTPS, limites de requisição e monitoramento em produção.
