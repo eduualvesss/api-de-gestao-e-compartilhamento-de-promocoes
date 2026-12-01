@@ -181,6 +181,9 @@ public class ShopeeConnector extends AbstractRetailerConnector {
     @Override
     public String buildAffiliateUrl(String originalUrl, String campaignSubId) {
         String cleanOriginal = sanitizeExternalUrl(originalUrl);
+        if (cleanOriginal == null) {
+            throw new com.ecommerce.catalogo.exception.RegraDeNegocioException("originalUrl é obrigatória para gerar link de afiliado");
+        }
         String subId = notBlank(campaignSubId) ? campaignSubId : defaultSubId(null);
         if (!isSandboxMode() && hasRealCredentials() && isEnabled()) {
             try {

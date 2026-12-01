@@ -27,14 +27,18 @@ public class FilterPipelineHealthIndicator implements HealthIndicator {
 
     @Override
     public Health health() {
-        return Health.up()
-                .withDetail("offersPersisted", ofertaRepository.count())
-                .withDetail("offersApproved", ofertaRepository.countByStatusFiltro(FilterStatus.APPROVED))
-                .withDetail("offersRejected", ofertaRepository.countByStatusFiltro(FilterStatus.REJECTED))
-                .withDetail("batchesProcessed", loteRepository.count())
-                .withDetail("blockSandboxOffers", properties.getRules().isBlockSandboxOffers())
-                .withDetail("minRealDiscountPct", properties.getRules().getMinRealDiscountPct())
-                .withDetail("shareApiEnabled", properties.getShareApi().isEnabled())
-                .build();
+        try {
+            return Health.up()
+                    .withDetail("offersPersisted", ofertaRepository.count())
+                    .withDetail("offersApproved", ofertaRepository.countByStatusFiltro(FilterStatus.APPROVED))
+                    .withDetail("offersRejected", ofertaRepository.countByStatusFiltro(FilterStatus.REJECTED))
+                    .withDetail("batchesProcessed", loteRepository.count())
+                    .withDetail("blockSandboxOffers", properties.getRules().isBlockSandboxOffers())
+                    .withDetail("minRealDiscountPct", properties.getRules().getMinRealDiscountPct())
+                    .withDetail("shareApiEnabled", properties.getShareApi().isEnabled())
+                    .build();
+        } catch (Exception ex) {
+            return Health.down(ex).build();
+        }
     }
 }

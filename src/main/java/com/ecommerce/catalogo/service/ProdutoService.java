@@ -11,6 +11,7 @@ import com.ecommerce.catalogo.model.ProdutoFisico;
 import com.ecommerce.catalogo.repository.CatalogoProdutoRepository;
 import com.ecommerce.catalogo.repository.EstoqueRepository;
 import com.ecommerce.catalogo.repository.ProdutoRepository;
+import com.ecommerce.catalogo.repository.PromocaoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,12 +24,14 @@ public class ProdutoService {
     private final ProdutoRepository repository;
     private final CatalogoProdutoRepository catalogoProdutoRepository;
     private final EstoqueRepository estoqueRepository;
+    private final PromocaoRepository promocaoRepository;
 
     public ProdutoService(ProdutoRepository repository, CatalogoProdutoRepository catalogoProdutoRepository,
-                          EstoqueRepository estoqueRepository) {
+                          EstoqueRepository estoqueRepository, PromocaoRepository promocaoRepository) {
         this.repository = repository;
         this.catalogoProdutoRepository = catalogoProdutoRepository;
         this.estoqueRepository = estoqueRepository;
+        this.promocaoRepository = promocaoRepository;
     }
 
     @Transactional
@@ -84,7 +87,8 @@ public class ProdutoService {
         if (!produto.isAtivo()) {
             throw new ProdutoInativoException(sku);
         }
-        if (!sku.equals(req.sku())) {
+        String reqSku = req.sku() != null ? req.sku().trim() : "";
+        if (!sku.equals(reqSku)) {
             throw new RegraDeNegocioException("O SKU não pode ser alterado");
         }
         if (!produto.getTipoProduto().equals(req.tipoProduto())) {
@@ -98,11 +102,15 @@ public class ProdutoService {
         }
         if (produto instanceof ProdutoFisico f) {
             exigirDimensoes(req);
+            if (req.linkDownload() != null || req.tipoLicenca() != null) {
+                throw new RegraDeNegocioException("Produto físico não possui link de download/licença");
+            }
             f.setPeso(req.peso());
             f.setAltura(req.altura());
             f.setLargura(req.largura());
             f.setProfundidade(req.profundidade());
         } else if (produto instanceof ProdutoDigital d) {
+            semDimensoes(req);
             if (blank(req.linkDownload()) || blank(req.tipoLicenca())) {
                 throw new RegraDeNegocioException("linkDownload e tipoLicenca são obrigatórios para produto digital");
             }
@@ -121,6 +129,7 @@ public class ProdutoService {
         if (catalogoProdutoRepository.existsByIdSkuAndCatalogoAtivo(sku, true)) {
             throw new ConflitoException("Produto " + sku + " está associado a um catálogo ativo");
         }
+        promocaoRepository.desativarPorSku(sku);
         catalogoProdutoRepository.deleteByIdSku(sku);
         estoqueRepository.deleteById(sku);
         repository.delete(produto);

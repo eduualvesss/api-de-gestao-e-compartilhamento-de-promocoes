@@ -83,6 +83,10 @@ public class OfferSearchOrchestratorService {
         if (dispatchToFilter) {
             List<UnifiedOffer> unseenOffers = deduplicator.filterUnseenForDispatch(finalOffers);
             dispatchOutcome = filterServiceClient.dispatchBatch(unseenOffers, correlationId);
+            if (!"SENT".equals(dispatchOutcome.status())
+                    && !"SKIPPED_EMPTY_OR_ALREADY_SEEN".equals(dispatchOutcome.status())) {
+                deduplicator.unmarkDispatched(unseenOffers);
+            }
         }
 
         return new AggregatedSearchResponse(

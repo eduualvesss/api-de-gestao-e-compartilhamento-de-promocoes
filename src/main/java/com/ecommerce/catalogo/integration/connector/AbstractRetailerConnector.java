@@ -180,13 +180,18 @@ public abstract class AbstractRetailerConnector implements RetailerConnector {
         if (rawUrl == null || rawUrl.isBlank()) {
             return null;
         }
-        URI uri = URI.create(rawUrl.trim());
+        final URI uri;
+        try {
+            uri = URI.create(rawUrl.trim().replace(" ", "%20"));
+        } catch (IllegalArgumentException ex) {
+            throw new RegraDeNegocioException("URL externa malformada: " + rawUrl);
+        }
         String scheme = uri.getScheme();
         if (scheme == null || (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme))) {
             throw new RegraDeNegocioException("URL externa com esquema inválido: " + rawUrl);
         }
         String host = uri.getHost();
-        if (host == null || "169.254.169.254".equals(host)) {
+        if (host == null || "169.254.169.254".equals(host) || "metadata.google.internal".equalsIgnoreCase(host)) {
             throw new RegraDeNegocioException("Host externo bloqueado por política SSRF: " + rawUrl);
         }
         return uri.toString();

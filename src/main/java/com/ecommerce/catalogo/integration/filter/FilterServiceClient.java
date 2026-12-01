@@ -4,9 +4,10 @@ import com.ecommerce.catalogo.integration.config.IntegrationProperties;
 import com.ecommerce.catalogo.integration.model.UnifiedOffer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -30,9 +31,10 @@ public class FilterServiceClient {
     private final Clock clock;
     private final String applicationName;
 
+    @Autowired
     public FilterServiceClient(
             IntegrationProperties properties,
-            RestClient.Builder restClientBuilder,
+            @Qualifier("filterApiRestClientBuilder") RestClient.Builder restClientBuilder,
             Clock clock,
             @Value("${spring.application.name:catalogo-promocoes}") String applicationName
     ) {

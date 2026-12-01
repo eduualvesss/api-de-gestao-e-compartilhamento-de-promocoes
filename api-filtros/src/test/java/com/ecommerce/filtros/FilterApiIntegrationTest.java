@@ -54,6 +54,8 @@ class FilterApiIntegrationTest {
 
     @Test
     void deveValidarActuatorFlywayAutenticacaoIdempotenciaEAntiFraudeHistorica() throws Exception {
+        long historyBeforeTest = historicoRepository.count();
+
         // 1. Actuator e lista de 9 lojas populadas pelo Flyway V2
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
@@ -99,7 +101,7 @@ class FilterApiIntegrationTest {
                 .andExpect(jsonPath("$.summary.approved").value(1))
                 .andExpect(jsonPath("$.summary.rejected").value(0))
                 .andExpect(jsonPath("$.results[0].status").value("APPROVED"))
-                .andExpect(jsonPath("$.results[0].realDiscountVerified").value(true));
+                .andExpect(jsonPath("$.results[0].realDiscountVerified").value(false));
 
         long lotesAfterFirst = loteRepository.count();
         long historyAfterFirst = historicoRepository.count();
@@ -123,6 +125,7 @@ class FilterApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.filterStatus").value("APPROVED"))
                 .andExpect(jsonPath("$.publicationStatus").value("PENDING"))
+                .andExpect(jsonPath("$.installmentText").value("10x de R$ 19,99 sem juros"))
                 .andReturn();
         JsonNode offerJson = objectMapper.readTree(offerRes.getResponse().getContentAsString());
         String persistedUuid = offerJson.get("id").asText();
@@ -176,7 +179,87 @@ class FilterApiIntegrationTest {
         mockMvc.perform(get("/api/v1/filter/metrics/summary")
                         .header("X-Internal-Api-Key", "secret-filter-test-key"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalPriceHistoryPoints").value(2));
+                .andExpect(jsonPath("$.totalPriceHistoryPoints").value(historyBeforeTest + 2));
+
+        // 7. Terceiro lote com queda real >= 15% sobre a mediana 30d (197.45 -> 149.90) deve aprovar com realDiscountVerified=true
+        FilterBatchRequest batch3 = new FilterBatchRequest(
+                "batch-" + UUID.randomUUID(),
+                now.plusSeconds(240),
+                "catalogo-promocoes",
+                List.of(sampleRealOffer(
+                        "SHP-IT-001",
+                        new BigDecimal("149.90"),
+                        new BigDecimal("299.90"),
+                        new BigDecimal("50.02"),
+                        "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+                        now.plusSeconds(240)
+                ))
+        );
+
+        mockMvc.perform(post("/api/v1/filter/offers:evaluate-batch")
+                        .header("X-Internal-Api-Key", "secret-filter-test-key")
+                        .header("X-Idempotency-Key", "idem-" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(batch3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.approved").value(1))
+                .andExpect(jsonPath("$.results[0].realDiscountVerified").value(true));
+    }
+
+    @Test
+    void deveSuportarItensDuplicadosNoLotePercentualExtremoERotaInexistente404() throws Exception {
+        Instant now = Instant.now();
+        UnifiedOfferDto base1 = sampleRealOffer(
+                "SHP-DUP-001",
+                new BigDecimal("150.00"),
+                new BigDecimal("300.00"),
+                new BigDecimal("1500.00"),
+                "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+                now
+        );
+        UnifiedOfferDto oferta1 = new UnifiedOfferDto(
+                base1.internalId(), base1.retailer(), base1.connectorSource(), base1.dataSourceMode(),
+                base1.externalId(), "7890000000999", "EAN-7890000000999", base1.title(),
+                base1.urlOriginal(), base1.urlAffiliate(), base1.imageUrl(), base1.pricing(),
+                base1.coupon(), base1.category(), base1.rating(), base1.seller(), base1.shipping(),
+                base1.stock(), base1.timestamps(), base1.contentHash()
+        );
+        UnifiedOfferDto base2 = sampleRealOffer(
+                "SHP-DUP-001",
+                new BigDecimal("120.00"),
+                new BigDecimal("300.00"),
+                new BigDecimal("60.00"),
+                "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+                now
+        );
+        UnifiedOfferDto oferta1Repetida = new UnifiedOfferDto(
+                base2.internalId(), base2.retailer(), base2.connectorSource(), base2.dataSourceMode(),
+                base2.externalId(), "7890000000999", "EAN-7890000000999", base2.title(),
+                base2.urlOriginal(), base2.urlAffiliate(), base2.imageUrl(), base2.pricing(),
+                base2.coupon(), base2.category(), base2.rating(), base2.seller(), base2.shipping(),
+                base2.stock(), base2.timestamps(), base2.contentHash()
+        );
+
+        FilterBatchRequest batch = new FilterBatchRequest(
+                "batch-dup-" + UUID.randomUUID(),
+                now,
+                "catalogo-promocoes",
+                List.of(oferta1, oferta1Repetida)
+        );
+
+        mockMvc.perform(post("/api/v1/filter/offers:evaluate-batch")
+                        .header("X-Internal-Api-Key", "secret-filter-test-key")
+                        .header("X-Idempotency-Key", "idem-dup-" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(batch)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.received").value(2))
+                .andExpect(jsonPath("$.results[0].status").value("REJECTED"))
+                .andExpect(jsonPath("$.results[1].status").value("APPROVED"));
+
+        mockMvc.perform(get("/api/v1/filter/rota-inexistente")
+                        .header("X-Internal-Api-Key", "secret-filter-test-key"))
+                .andExpect(status().isNotFound());
     }
 
     private UnifiedOfferDto sampleRealOffer(
@@ -205,7 +288,7 @@ class FilterApiIntegrationTest {
                         originalPrice,
                         originalPrice.subtract(currentPrice),
                         discountPct,
-                        null,
+                        "10x de R$ 19,99 sem juros",
                         null,
                         false,
                         BigDecimal.ZERO

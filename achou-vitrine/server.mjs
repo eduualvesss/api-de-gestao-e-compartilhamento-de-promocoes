@@ -47,6 +47,10 @@ const server = http.createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
   try {
     if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
+    if (path === '/health') {
+      res.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'});
+      return res.end(JSON.stringify({status: 'UP', mode: base ? 'live' : 'demo'}));
+    }
     if (path === '/api/offers') {
       const {status, body} = await offers();
       res.writeHead(status, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'});

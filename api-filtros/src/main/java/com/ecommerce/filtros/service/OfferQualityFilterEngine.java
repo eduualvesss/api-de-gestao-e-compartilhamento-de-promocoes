@@ -128,6 +128,16 @@ public class OfferQualityFilterEngine {
                 }
             } else {
                 // Cold-start sem historico previo: avalia desconto efetivo (incluindo imposto e frete) contra originalPrice
+                // realDiscountVerified permanece false ate existir mediana historica de 30 dias
+                boolean isOfficialStore = offer.seller() != null && offer.seller().isOfficialStore();
+                if (!isOfficialStore
+                        && offer.rating() != null
+                        && offer.rating().reviewsCount() != null
+                        && offer.rating().reviewsCount() < rules.getMinReviewsWithoutHistory()) {
+                    reasons.add("INSUFFICIENT_REVIEWS_WITHOUT_HISTORY: " + offer.rating().reviewsCount()
+                            + " avaliacoes abaixo do minimo (" + rules.getMinReviewsWithoutHistory() + ")");
+                }
+
                 BigDecimal originalPrice = offer.pricing().originalPrice();
                 BigDecimal coldStartMin = rules.getColdStartMinDiscountPct();
                 if (originalPrice != null && originalPrice.signum() > 0) {
@@ -139,12 +149,9 @@ public class OfferQualityFilterEngine {
                         reasons.add(String.format(Locale.US,
                                 "EFFECTIVE_DISCOUNT_BELOW_MINIMUM: Custo efetivo total (R$ %.2f) entrega desconto de %.2f%% frente ao preco de referencia (R$ %.2f), abaixo de %.2f%%.",
                                 effectiveCostBrl, realDiscountPct, originalPrice, coldStartMin));
-                    } else {
-                        realDiscountVerified = true;
                     }
                 } else if (announcedPct != null && announcedPct.compareTo(coldStartMin) >= 0) {
                     realDiscountPct = announcedPct.setScale(2, RoundingMode.HALF_UP);
-                    realDiscountVerified = true;
                 } else {
                     reasons.add("INSUFFICIENT_DISCOUNT_OR_REFERENCE_PRICE");
                 }

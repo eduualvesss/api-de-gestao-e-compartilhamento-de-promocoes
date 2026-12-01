@@ -27,6 +27,8 @@ public class OfferDeduplicator {
     );
     private static final Pattern NON_ALPHANUM = Pattern.compile("[^A-Z0-9 ]");
 
+    private static final int MAX_SEEN_CONTENT_HASHES = 50_000;
+
     private final IntegrationProperties properties;
     private final Clock clock;
     private final Map<String, Instant> seenContentHashes = new ConcurrentHashMap<>();
@@ -126,6 +128,9 @@ public class OfferDeduplicator {
         Instant expiresAt = clock.instant().plusSeconds(ttlSeconds);
         List<UnifiedOffer> unseen = new ArrayList<>();
         for (UnifiedOffer offer : offers) {
+            if (seenContentHashes.size() >= MAX_SEEN_CONTENT_HASHES) {
+                evictOldestIfNeeded();
+            }
             Instant previousExpiry = seenContentHashes.putIfAbsent(offer.contentHash(), expiresAt);
             if (previousExpiry == null || clock.instant().isAfter(previousExpiry)) {
                 seenContentHashes.put(offer.contentHash(), expiresAt);
@@ -133,6 +138,35 @@ public class OfferDeduplicator {
             }
         }
         return unseen;
+    }
+
+    /**
+     * Reverte a marcação de hashes recém-selecionados quando o envio à API de Filtros falha,
+     * permitindo reenvio nas coletas subsequentes sem esperar o TTL expirar.
+     */
+    public void unmarkDispatched(List<UnifiedOffer> offers) {
+        if (offers == null || offers.isEmpty()) {
+            return;
+        }
+        for (UnifiedOffer offer : offers) {
+            if (offer != null && offer.contentHash() != null) {
+                seenContentHashes.remove(offer.contentHash());
+            }
+        }
+    }
+
+    private void evictOldestIfNeeded() {
+        evictExpiredHashes();
+        int overflow = seenContentHashes.size() - MAX_SEEN_CONTENT_HASHES + 1;
+        if (overflow <= 0) {
+            return;
+        }
+        seenContentHashes.entrySet().stream()
+                .sorted(Map.Entry.comparingByValue())
+                .limit(overflow)
+                .map(Map.Entry::getKey)
+                .toList()
+                .forEach(seenContentHashes::remove);
     }
 
     public void clearCache() {

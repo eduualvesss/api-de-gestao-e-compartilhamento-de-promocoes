@@ -4,6 +4,7 @@ import com.ecommerce.catalogo.exception.ProdutoInativoException;
 import com.ecommerce.catalogo.model.Estoque;
 import com.ecommerce.catalogo.model.Produto;
 import com.ecommerce.catalogo.repository.EstoqueRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,13 +19,13 @@ public class EstoqueService {
         this.produtoService = produtoService;
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public Estoque consultar(String sku) {
         Produto produto = produtoService.buscarPorSku(sku);
         if (!produto.isAtivo()) {
             throw new ProdutoInativoException(sku);
         }
-        return obterOuCriar(produto);
+        return estoqueRepository.findById(sku).orElseGet(() -> new Estoque(produto, 0));
     }
 
     @Transactional
@@ -54,6 +55,12 @@ public class EstoqueService {
     /** Produtos sem registro de estoque começam com 0 unidades. */
     private Estoque obterOuCriar(Produto produto) {
         return estoqueRepository.findById(produto.getSku())
-                .orElseGet(() -> estoqueRepository.saveAndFlush(new Estoque(produto, 0)));
+                .orElseGet(() -> {
+                    try {
+                        return estoqueRepository.saveAndFlush(new Estoque(produto, 0));
+                    } catch (DataIntegrityViolationException ex) {
+                        return estoqueRepository.findById(produto.getSku()).orElseThrow(() -> ex);
+                    }
+                });
     }
 }

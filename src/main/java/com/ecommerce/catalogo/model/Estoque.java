@@ -42,7 +42,11 @@ public class Estoque {
         if (qtd <= 0) {
             throw new RegraDeNegocioException("A quantidade deve ser maior que zero");
         }
-        quantidadeDisponivel += qtd;
+        try {
+            quantidadeDisponivel = Math.addExact(quantidadeDisponivel, qtd);
+        } catch (ArithmeticException ex) {
+            throw new RegraDeNegocioException("Overflow na quantidade de estoque");
+        }
     }
 
     public String getSku() { return sku; }

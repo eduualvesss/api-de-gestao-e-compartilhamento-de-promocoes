@@ -23,13 +23,16 @@ import java.io.OutputStream;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.net.BindException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Simulador local dos componentes externos do pipeline (Banco TCP H2 compatível com PostgreSQL,
@@ -42,6 +45,8 @@ public class LocalPipelineSimulatorsServer {
 
     private static final Logger log = LoggerFactory.getLogger(LocalPipelineSimulatorsServer.class);
 
+    private static final int MAX_IN_MEMORY_ITEMS = 1000;
+
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
     private final boolean enabled;
@@ -53,11 +58,13 @@ public class LocalPipelineSimulatorsServer {
     private Object h2TcpServer;
     private HttpServer filterHttpServer;
     private HttpServer shareHttpServer;
+    private ExecutorService filterExecutor;
+    private ExecutorService shareExecutor;
 
     private final Set<String> seenBatchIds = ConcurrentHashMap.newKeySet();
     private final List<UnifiedOffer> approvedOffersDb = new CopyOnWriteArrayList<>();
     private final List<Map<String, Object>> publishedMessagesLog = new CopyOnWriteArrayList<>();
-    private int totalRejectedCount = 0;
+    private final AtomicInteger totalRejectedCount = new AtomicInteger(0);
 
     public LocalPipelineSimulatorsServer(
             ObjectMapper objectMapper,
@@ -92,11 +99,11 @@ public class LocalPipelineSimulatorsServer {
         try {
             Class<?> serverClass = Class.forName("org.h2.tools.Server");
             Method createTcpServer = serverClass.getMethod("createTcpServer", String[].class);
-            String[] args = new String[]{"-tcp", "-tcpAllowOthers", "-tcpPort", String.valueOf(h2TcpPort), "-ifNotExists"};
+            String[] args = new String[]{"-tcp", "-tcpPort", String.valueOf(h2TcpPort), "-ifNotExists"};
             Object server = createTcpServer.invoke(null, (Object) args);
             Method startMethod = serverClass.getMethod("start");
             h2TcpServer = startMethod.invoke(server);
-            log.info("[DB-LOCAL] Servidor TCP H2 (compativel com PostgreSQL) iniciado na porta :{}", h2TcpPort);
+            log.info("[DB-LOCAL] Servidor TCP H2 (compativel com PostgreSQL) iniciado em 127.0.0.1:{}", h2TcpPort);
         } catch (Exception ex) {
             log.info("[DB-LOCAL] Porta TCP H2 :{} ja em uso ou indisponivel; mantendo banco em memoria.", h2TcpPort);
         }
@@ -104,8 +111,9 @@ public class LocalPipelineSimulatorsServer {
 
     private void startFilterApiSimulator() {
         try {
-            filterHttpServer = HttpServer.create(new InetSocketAddress("0.0.0.0", filterPort), 0);
-            filterHttpServer.setExecutor(Executors.newCachedThreadPool());
+            filterHttpServer = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), filterPort), 0);
+            filterExecutor = Executors.newCachedThreadPool();
+            filterHttpServer.setExecutor(filterExecutor);
 
             filterHttpServer.createContext("/actuator/health", exchange -> {
                 Map<String, Object> body = new LinkedHashMap<>();
@@ -114,11 +122,15 @@ public class LocalPipelineSimulatorsServer {
                 body.put("port", filterPort);
                 body.put("database", "H2-PostgreSQL-Mode");
                 body.put("approvedOffersPersisted", approvedOffersDb.size());
-                body.put("rejectedOffersTotal", totalRejectedCount);
+                body.put("rejectedOffersTotal", totalRejectedCount.get());
                 writeJson(exchange, 200, body);
             });
 
             filterHttpServer.createContext("/api/v1/filter/offers", exchange -> {
+                if (!isAuthorized(exchange)) {
+                    writeJson(exchange, 401, Map.of("error", "Invalid or missing X-Internal-Api-Key"));
+                    return;
+                }
                 if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
                     writeJson(exchange, 200, Map.of(
                             "totalApproved", approvedOffersDb.size(),
@@ -142,8 +154,9 @@ public class LocalPipelineSimulatorsServer {
 
     private void startShareApiSimulator() {
         try {
-            shareHttpServer = HttpServer.create(new InetSocketAddress("0.0.0.0", sharePort), 0);
-            shareHttpServer.setExecutor(Executors.newCachedThreadPool());
+            shareHttpServer = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), sharePort), 0);
+            shareExecutor = Executors.newCachedThreadPool();
+            shareHttpServer.setExecutor(shareExecutor);
 
             shareHttpServer.createContext("/actuator/health", exchange -> {
                 Map<String, Object> body = new LinkedHashMap<>();
@@ -174,18 +187,23 @@ public class LocalPipelineSimulatorsServer {
         }
     }
 
+    private boolean isAuthorized(HttpExchange exchange) {
+        if (expectedInternalApiKey == null || expectedInternalApiKey.isBlank()) {
+            return true;
+        }
+        String headerKey = exchange.getRequestHeaders().getFirst("X-Internal-Api-Key");
+        return expectedInternalApiKey.equals(headerKey);
+    }
+
     private void handleFilterEvaluateBatch(HttpExchange exchange) throws IOException {
         if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
             writeJson(exchange, 405, Map.of("error", "Method Not Allowed"));
             return;
         }
 
-        if (expectedInternalApiKey != null && !expectedInternalApiKey.isBlank()) {
-            String headerKey = exchange.getRequestHeaders().getFirst("X-Internal-Api-Key");
-            if (!expectedInternalApiKey.equals(headerKey)) {
-                writeJson(exchange, 401, Map.of("error", "Invalid or missing X-Internal-Api-Key"));
-                return;
-            }
+        if (!isAuthorized(exchange)) {
+            writeJson(exchange, 401, Map.of("error", "Invalid or missing X-Internal-Api-Key"));
+            return;
         }
 
         FilterBatchRequest batchRequest;
@@ -195,6 +213,9 @@ public class LocalPipelineSimulatorsServer {
 
         String idempotencyKey = Optional.ofNullable(exchange.getRequestHeaders().getFirst("X-Idempotency-Key"))
                 .orElse(batchRequest.batchId());
+        if (seenBatchIds.size() >= MAX_IN_MEMORY_ITEMS) {
+            seenBatchIds.clear();
+        }
         boolean duplicateBatch = !seenBatchIds.add(idempotencyKey);
 
         List<FilterBatchResponse.OfferEvaluationResult> results = new ArrayList<>();
@@ -228,11 +249,11 @@ public class LocalPipelineSimulatorsServer {
             Evaluation eval = evaluateOfferQuality(offer);
             if ("APPROVED".equals(eval.status())) {
                 approved++;
-                approvedOffersDb.add(offer);
+                appendBounded(approvedOffersDb, offer);
                 newlyApproved.add(offer);
             } else {
                 rejected++;
-                totalRejectedCount++;
+                totalRejectedCount.incrementAndGet();
             }
             results.add(new FilterBatchResponse.OfferEvaluationResult(
                     offer.internalId(),
@@ -353,7 +374,7 @@ public class LocalPipelineSimulatorsServer {
             entry.put("formattedMessage", messageText);
             entry.put("publishedAt", Instant.now().toString());
 
-            publishedMessagesLog.add(entry);
+            appendBounded(publishedMessagesLog, entry);
             receipts.add(entry);
             log.info("[API-COMPARTILHAMENTO-LOCAL] Oferta publicada (Dry-Run): {}", messageText);
         }
@@ -364,6 +385,13 @@ public class LocalPipelineSimulatorsServer {
                 "publishedOffersCount", receipts.size(),
                 "receipts", receipts
         ));
+    }
+
+    private <T> void appendBounded(List<T> list, T item) {
+        if (list.size() >= MAX_IN_MEMORY_ITEMS) {
+            list.remove(0);
+        }
+        list.add(item);
     }
 
     private void writeJson(HttpExchange exchange, int status, Object body) throws IOException {
@@ -380,8 +408,14 @@ public class LocalPipelineSimulatorsServer {
         if (filterHttpServer != null) {
             filterHttpServer.stop(0);
         }
+        if (filterExecutor != null) {
+            filterExecutor.shutdownNow();
+        }
         if (shareHttpServer != null) {
             shareHttpServer.stop(0);
+        }
+        if (shareExecutor != null) {
+            shareExecutor.shutdownNow();
         }
         if (h2TcpServer != null) {
             try {

@@ -97,6 +97,16 @@ class ExpansaoApiIntegrationTest {
                         .content(novoProdutoJson))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.sku").value("SKU-TEST-01"));
+
+        // 5. Tratamento HTTP semantico (sem 500 para rota inexistente, metodo invalido ou parametro invalido)
+        mockMvc.perform(get("/rota-que-nao-existe"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(delete("/lojas/SHOPEE/health"))
+                .andExpect(status().isMethodNotAllowed());
+
+        mockMvc.perform(get("/produtos/SKU-TEST-01/preco-final").param("quantidade", "abc"))
+                .andExpect(status().isBadRequest());
     }
 }
 

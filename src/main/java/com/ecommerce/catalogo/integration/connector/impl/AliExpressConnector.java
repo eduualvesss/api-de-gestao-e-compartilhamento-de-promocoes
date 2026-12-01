@@ -205,6 +205,9 @@ public class AliExpressConnector extends AbstractRetailerConnector {
     @Override
     public String buildAffiliateUrl(String originalUrl, String campaignSubId) {
         String cleanUrl = sanitizeExternalUrl(originalUrl);
+        if (cleanUrl == null) {
+            throw new com.ecommerce.catalogo.exception.RegraDeNegocioException("originalUrl é obrigatória para gerar link de afiliado");
+        }
         String tracking = properties.getRetailers().getAliexpress().getTrackingId();
         String subId = notBlank(campaignSubId) ? campaignSubId : defaultSubId(null);
         String sep = cleanUrl.contains("?") ? "&" : "?";

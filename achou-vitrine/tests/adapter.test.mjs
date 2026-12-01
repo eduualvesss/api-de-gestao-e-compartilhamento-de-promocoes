@@ -168,3 +168,21 @@ test('contagem regressiva e tempo relativo', () => {
   assert.equal(timeAgo('2026-11-30T11:55:00Z', now), 'há 5 min');
   assert.equal(timeAgo('2026-11-30T09:00:00Z', now), 'há 3h');
 });
+
+test('categorias genéricas dos conectores, originalPrice 0 e installmentText na API de Filtros', () => {
+  const {offers} = normalizeOffers({
+    content: [
+      {...filtrada, id: 'c1', canonicalCategory: 'MLB_CATALOGO', title: 'Smartphone Xiaomi Redmi Note 13', installmentText: '10x de R$ 32,99 sem juros', originalPrice: 0, historicalMedianPrice30d: 450},
+      {...filtrada, id: 'c2', canonicalCategory: 'AMAZON_BR', title: 'SSD NVMe Kingston 1TB'},
+      {...filtrada, id: 'c3', canonicalCategory: 'VAREJO_NACIONAL', title: 'Console PlayStation 5 Slim'},
+      {...filtrada, id: 'c4', canonicalCategory: 'HARDWARE', title: 'Placa de vídeo RTX 4060'},
+    ],
+  });
+  assert.equal(offers.length, 4);
+  assert.equal(offers[0].category, 'Celulares');
+  assert.equal(offers[0].originalPrice, 450);
+  assert.equal(offers[0].installment, '10x de R$ 32,99 sem juros');
+  assert.equal(offers[1].category, 'Informática');
+  assert.equal(offers[2].category, 'Games');
+  assert.equal(offers[3].category, 'Informática');
+});

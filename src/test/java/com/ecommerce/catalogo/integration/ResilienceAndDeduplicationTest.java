@@ -150,5 +150,41 @@ class ResilienceAndDeduplicationTest {
             executor.shutdownNow();
         }
     }
+
+    @Test
+    void deveReverterDeduplicacaoDeDespachoQuandoApiDeFiltrosFalharParaPermitirReenvio() {
+        properties.getFilterApi().setEnabled(true);
+        properties.getFilterApi().setBaseUrl("http://localhost:8081");
+        properties.getRetailers().getShopee().setEnabled(true);
+        properties.getRetailers().getShopee().setSandboxMode(true);
+
+        RestClient.Builder failingBuilder = RestClient.builder();
+        org.springframework.test.web.client.MockRestServiceServer server =
+                org.springframework.test.web.client.MockRestServiceServer.bindTo(failingBuilder).build();
+        server.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo(
+                        "http://localhost:8081/api/v1/filter/offers:evaluate-batch"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withStatus(
+                        HttpStatus.SERVICE_UNAVAILABLE));
+
+        ShopeeConnector shopee = new ShopeeConnector(
+                properties, resilience, normalizer, deduplicator, fixedClock, RestClient.builder(), new ObjectMapper().findAndRegisterModules());
+        ConnectorRegistry registry = new ConnectorRegistry(List.of(shopee));
+        FilterServiceClient filterClient = new FilterServiceClient(properties, failingBuilder, fixedClock, "test-app");
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            OfferSearchOrchestratorService orchestrator = new OfferSearchOrchestratorService(
+                    registry, deduplicator, filterClient, executor, fixedClock);
+
+            AggregatedSearchResponse first = orchestrator.searchAcrossRetailers(
+                    new SearchCriteria("Galaxy S24", null, null, null, Set.of(RetailerId.SHOPEE), true, 1, 20), true);
+            assertThat(first.filterDispatch().status()).isEqualTo("FAILED_DEGRADED");
+
+            // Como o envio falhou, na segunda tentativa as ofertas NAO devem ter sido marcadas como ja vistas
+            List<UnifiedOffer> unseenAgain = deduplicator.filterUnseenForDispatch(first.offers());
+            assertThat(unseenAgain).hasSize(first.offers().size());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
 }
 

@@ -30,6 +30,13 @@ public class FilterBatchEvaluationService {
 
     private static final Logger log = LoggerFactory.getLogger(FilterBatchEvaluationService.class);
     private static final BigDecimal TEN_PERCENT = new BigDecimal("0.90");
+    private static final BigDecimal ZERO_2 = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    private static final BigDecimal MAX_SCORE = new BigDecimal("100.00");
+    private static final BigDecimal MIN_PCT_5_2 = new BigDecimal("-999.99");
+    private static final BigDecimal MAX_PCT_5_2 = new BigDecimal("999.99");
+    private static final BigDecimal MIN_PCT_6_2 = new BigDecimal("-9999.99");
+    private static final BigDecimal MAX_PCT_6_2 = new BigDecimal("9999.99");
+    private static final BigDecimal MAX_STARS = new BigDecimal("5.00");
 
     private final FilterProperties properties;
     private final LojaParceiraRepository lojaRepository;
@@ -100,10 +107,10 @@ public class FilterBatchEvaluationService {
 
         List<FilterBatchResponse.OfferEvaluationResult> evaluationResults = new ArrayList<>(offers.size());
         List<ItemAvaliacaoFiltro> auditItems = new ArrayList<>(offers.size());
-        List<OfertaExterna> offersToPersist = new ArrayList<>();
+        Map<String, OfertaExterna> offersToPersistByKey = new LinkedHashMap<>();
         List<HistoricoPrecoOferta> historyToInsert = new ArrayList<>();
-        List<OfertaExterna> approvedEntities = new ArrayList<>();
-        List<UnifiedOfferDto> approvedDtosForShare = new ArrayList<>();
+        Map<String, OfertaExterna> approvedEntitiesByKey = new LinkedHashMap<>();
+        Map<String, UnifiedOfferDto> approvedDtosByKey = new LinkedHashMap<>();
 
         UUID loteUuid = UUID.randomUUID();
         int approvedCount = 0;
@@ -153,7 +160,7 @@ public class FilterBatchEvaluationService {
 
             OfertaExterna entity = upsertOfferEntity(existingOffer, offer, request.batchId(), outcome, historyStats, now);
             existingOffersByKey.put(compositeKey, entity);
-            offersToPersist.add(entity);
+            offersToPersistByKey.put(compositeKey, entity);
 
             if (shouldAppendHistory(offer, outcome, offerHistory, now)) {
                 HistoricoPrecoOferta historyPoint = buildHistoryPoint(entity.getId(), offer, outcome, now);
@@ -162,8 +169,11 @@ public class FilterBatchEvaluationService {
             }
 
             if (outcome.approved()) {
-                approvedEntities.add(entity);
-                approvedDtosForShare.add(offer);
+                approvedEntitiesByKey.put(compositeKey, entity);
+                approvedDtosByKey.put(compositeKey, offer);
+            } else {
+                approvedEntitiesByKey.remove(compositeKey);
+                approvedDtosByKey.remove(compositeKey);
             }
 
             auditItems.add(buildAuditItem(loteUuid, entity.getId(), offer, outcome, historyStats, now));
@@ -180,13 +190,15 @@ public class FilterBatchEvaluationService {
             ));
         }
 
-        if (!offersToPersist.isEmpty()) {
-            ofertaRepository.saveAll(offersToPersist);
+        if (!offersToPersistByKey.isEmpty()) {
+            ofertaRepository.saveAll(offersToPersistByKey.values());
         }
         if (!historyToInsert.isEmpty()) {
             historicoRepository.saveAll(historyToInsert);
         }
 
+        List<OfertaExterna> approvedEntities = new ArrayList<>(approvedEntitiesByKey.values());
+        List<UnifiedOfferDto> approvedDtosForShare = new ArrayList<>(approvedDtosByKey.values());
         String shareStatus = shareServiceClient.publishApprovedOffers(request.batchId(), correlationId, approvedDtosForShare);
         if (!approvedEntities.isEmpty()) {
             updatePublicationStatusAfterDispatch(approvedEntities, shareStatus, now);
@@ -300,12 +312,12 @@ public class FilterBatchEvaluationService {
         entity.setPrecoPix(p != null ? p.pixOrCashPrice() : null);
         entity.setTextoParcelamento(p != null ? truncate(p.installmentText(), 120) : null);
         entity.setDescontoAbsoluto(p != null ? p.discountAbsolute() : null);
-        entity.setPercentualDesconto(p != null ? p.discountPercentage() : null);
+        entity.setPercentualDesconto(p != null ? clampDecimal(p.discountPercentage(), MIN_PCT_5_2, MAX_PCT_5_2) : null);
         entity.setInternacional(p != null && p.isInternational());
-        entity.setImpostoEstimado(p != null && p.estimatedImportTax() != null ? p.estimatedImportTax() : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        entity.setImpostoEstimado(p != null && p.estimatedImportTax() != null ? p.estimatedImportTax() : ZERO_2);
 
         entity.setCustoEfetivoBrl(outcome.effectiveCostBrl());
-        entity.setDescontoRealCalculado(outcome.realDiscountPercentage());
+        entity.setDescontoRealCalculado(clampDecimal(outcome.realDiscountPercentage(), MIN_PCT_6_2, MAX_PCT_6_2));
         entity.setDescontoRealVerificado(outcome.realDiscountVerified());
         entity.setPrecoMedio30d(historyStats.avgPrice30d());
         entity.setPrecoMediana30d(historyStats.medianPrice30d());
@@ -332,7 +344,7 @@ public class FilterBatchEvaluationService {
         }
 
         if (dto.rating() != null) {
-            entity.setAvaliacaoMedia(dto.rating().averageStars());
+            entity.setAvaliacaoMedia(clampDecimal(dto.rating().averageStars(), ZERO_2, MAX_STARS));
             entity.setTotalAvaliacoes(dto.rating().reviewsCount());
             entity.setTotalVendidos(dto.rating().soldCount());
         }
@@ -351,7 +363,7 @@ public class FilterBatchEvaluationService {
             entity.setEmEstoque(false);
         }
 
-        entity.setScoreQualidade(outcome.qualityScore());
+        entity.setScoreQualidade(clampDecimal(outcome.qualityScore(), ZERO_2, MAX_SCORE));
         entity.setStatusFiltro(outcome.status());
         entity.setMotivosRejeicao(outcome.rejectionReasons().isEmpty() ? null : truncate(String.join(" | ", outcome.rejectionReasons()), 2048));
         entity.setUltimoLoteId(truncate(batchId, 64));
@@ -456,12 +468,26 @@ public class FilterBatchEvaluationService {
         item.setCustoEfetivoBrl(outcome.effectiveCostBrl());
         item.setMediana30dUsada(historyStats.medianPrice30d());
         item.setMenor90dUsado(historyStats.lowestPrice90d());
-        item.setScoreQualidade(outcome.qualityScore());
+        item.setScoreQualidade(clampDecimal(outcome.qualityScore(), ZERO_2, MAX_SCORE));
         item.setStatusAvaliacao(outcome.status());
         item.setDescontoRealVerificado(outcome.realDiscountVerified());
         item.setMotivosRejeicao(outcome.rejectionReasons().isEmpty() ? null : truncate(String.join(" | ", outcome.rejectionReasons()), 2048));
         item.setAvaliadoEm(now);
         return item;
+    }
+
+    private static BigDecimal clampDecimal(BigDecimal value, BigDecimal min, BigDecimal max) {
+        if (value == null) {
+            return null;
+        }
+        BigDecimal scaled = value.setScale(2, RoundingMode.HALF_UP);
+        if (scaled.compareTo(min) < 0) {
+            return min;
+        }
+        if (scaled.compareTo(max) > 0) {
+            return max;
+        }
+        return scaled;
     }
 
     private void persistBatchAudit(

@@ -60,9 +60,24 @@ class OfferQualityFilterEngineTest {
         );
 
         assertThat(outcome.approved()).isTrue();
-        assertThat(outcome.realDiscountVerified()).isTrue();
+        assertThat(outcome.realDiscountVerified()).isFalse();
         assertThat(outcome.qualityScore()).isGreaterThan(new BigDecimal("60.00"));
         assertThat(outcome.rejectionReasons()).isEmpty();
+
+        // Com mediana historica de 30 dias favoravel, realDiscountVerified passa a true
+        PriceStatisticsCalculator.PriceHistoryStats historyStats = new PriceStatisticsCalculator.PriceHistoryStats(
+                new BigDecimal("4699.00"),
+                new BigDecimal("4599.00"),
+                new BigDecimal("3599.00"),
+                8,
+                12
+        );
+        OfferQualityFilterEngine.EvaluationOutcome verifiedOutcome = engine.evaluate(
+                offer, store, historyStats, now
+        );
+        assertThat(verifiedOutcome.approved()).isTrue();
+        assertThat(verifiedOutcome.realDiscountVerified()).isTrue();
+        assertThat(verifiedOutcome.realDiscountPercentage()).isEqualByComparingTo("23.92");
     }
 
     @Test
@@ -147,7 +162,42 @@ class OfferQualityFilterEngineTest {
         );
         assertThat(goodOutcome.approved()).isTrue();
         assertThat(goodOutcome.effectiveCostBrl()).isEqualByComparingTo("194.64");
-        assertThat(goodOutcome.realDiscountVerified()).isTrue();
+        assertThat(goodOutcome.realDiscountVerified()).isFalse();
+    }
+
+    @Test
+    void deveRejeitarVendedorNaoOficialNoColdStartComPoucasAvaliacoes() {
+        UnifiedOfferDto lowReviews = buildOffer(
+                RetailerId.SHOPEE,
+                DataSourceMode.REAL,
+                new BigDecimal("199.00"),
+                new BigDecimal("299.00"),
+                new BigDecimal("33.44"),
+                false,
+                BigDecimal.ZERO,
+                null,
+                new BigDecimal("4.9"),
+                false,
+                10,
+                true,
+                "https://s.shopee.com.br/poucas-avaliacoes"
+        );
+        UnifiedOfferDto withTwoReviews = new UnifiedOfferDto(
+                lowReviews.internalId(), lowReviews.retailer(), lowReviews.connectorSource(),
+                lowReviews.dataSourceMode(), lowReviews.externalId(), lowReviews.eanGtin(),
+                lowReviews.skuCanonical(), lowReviews.title(), lowReviews.urlOriginal(),
+                lowReviews.urlAffiliate(), lowReviews.imageUrl(), lowReviews.pricing(),
+                lowReviews.coupon(), lowReviews.category(),
+                new UnifiedOfferDto.Rating(new BigDecimal("4.9"), 2, 10),
+                lowReviews.seller(), lowReviews.shipping(), lowReviews.stock(),
+                lowReviews.timestamps(), lowReviews.contentHash()
+        );
+
+        OfferQualityFilterEngine.EvaluationOutcome outcome = engine.evaluate(
+                withTwoReviews, store, PriceStatisticsCalculator.PriceHistoryStats.empty(), now
+        );
+        assertThat(outcome.approved()).isFalse();
+        assertThat(outcome.rejectionReasons()).anyMatch(r -> r.startsWith("INSUFFICIENT_REVIEWS_WITHOUT_HISTORY"));
     }
 
     @Test

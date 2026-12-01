@@ -200,6 +200,9 @@ public class AmazonConnector extends AbstractRetailerConnector {
     @Override
     public String buildAffiliateUrl(String originalUrl, String campaignSubId) {
         String clean = sanitizeExternalUrl(originalUrl);
+        if (clean == null) {
+            throw new com.ecommerce.catalogo.exception.RegraDeNegocioException("originalUrl é obrigatória para gerar link de afiliado");
+        }
         String tag = properties.getRetailers().getAmazon().getPartnerTag();
         String effectiveTag = notBlank(tag) ? tag : "associado-pendente-20";
         String sep = clean.contains("?") ? "&" : "?";

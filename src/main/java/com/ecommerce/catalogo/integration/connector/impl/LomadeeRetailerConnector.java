@@ -180,6 +180,9 @@ public class LomadeeRetailerConnector extends AbstractRetailerConnector {
     @Override
     public String buildAffiliateUrl(String originalUrl, String campaignSubId) {
         String clean = sanitizeExternalUrl(originalUrl);
+        if (clean == null) {
+            throw new com.ecommerce.catalogo.exception.RegraDeNegocioException("originalUrl é obrigatória para gerar link de afiliado");
+        }
         String sourceId = properties.getLomadee().getSourceId();
         String effectiveSource = notBlank(sourceId) ? sourceId : "lomadee_pendente";
         String subId = notBlank(campaignSubId) ? campaignSubId : defaultSubId(null);

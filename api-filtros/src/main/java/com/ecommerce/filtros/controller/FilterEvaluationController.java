@@ -107,7 +107,7 @@ public class FilterEvaluationController {
     @PatchMapping("/stores/{retailer}")
     public LojaParceira updateStore(
             @PathVariable String retailer,
-            @RequestBody AtualizarLojaRequest request
+            @Valid @RequestBody AtualizarLojaRequest request
     ) {
         return queryService.updateStore(RetailerId.fromPathOrParam(retailer), request);
     }

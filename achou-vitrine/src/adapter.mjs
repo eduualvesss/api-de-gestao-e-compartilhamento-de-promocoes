@@ -45,13 +45,33 @@ export function storeName(v) {
 }
 
 // Categorias canônicas acentuadas: "ELETRONICOS", "eletronicos" e "Eletrônicos" viram a mesma categoria.
-const categoryNames = {ELETRONICOS: 'Eletrônicos', ELETRODOMESTICOS: 'Eletrodomésticos', ELETROPORTATEIS: 'Eletroportáteis', INFORMATICA: 'Informática', CELULARES: 'Celulares', CELULARES_E_SMARTPHONES: 'Celulares e smartphones', SMARTPHONES: 'Smartphones', GAMES: 'Games', CASA: 'Casa', CASA_E_DECORACAO: 'Casa e decoração', MOVEIS: 'Móveis', MODA: 'Moda', CALCADOS: 'Calçados', BELEZA: 'Beleza', BELEZA_E_PERFUMARIA: 'Beleza e perfumaria', SAUDE: 'Saúde', ESPORTES: 'Esportes', ESPORTE_E_LAZER: 'Esporte e lazer', BRINQUEDOS: 'Brinquedos', BEBES: 'Bebês', PET: 'Pet', PET_SHOP: 'Pet shop', LIVROS: 'Livros', AUTOMOTIVO: 'Automotivo', FERRAMENTAS: 'Ferramentas', MERCADO: 'Mercado', SUPERMERCADO: 'Supermercado', AUDIO: 'Áudio', TV_E_VIDEO: 'TV e vídeo', CAMERAS: 'Câmeras', ACESSORIOS: 'Acessórios', OUTROS: 'Outros'};
+const categoryNames = {ELETRONICOS: 'Eletrônicos', ELETRODOMESTICOS: 'Eletrodomésticos', ELETROPORTATEIS: 'Eletroportáteis', INFORMATICA: 'Informática', HARDWARE: 'Informática', IMPORTADOS: 'Importados', CELULARES: 'Celulares', CELULARES_E_SMARTPHONES: 'Celulares e smartphones', SMARTPHONES: 'Smartphones', GAMES: 'Games', CASA: 'Casa', CASA_E_DECORACAO: 'Casa e decoração', MOVEIS: 'Móveis', MODA: 'Moda', CALCADOS: 'Calçados', BELEZA: 'Beleza', BELEZA_E_PERFUMARIA: 'Beleza e perfumaria', SAUDE: 'Saúde', ESPORTES: 'Esportes', ESPORTE_E_LAZER: 'Esporte e lazer', BRINQUEDOS: 'Brinquedos', BEBES: 'Bebês', PET: 'Pet', PET_SHOP: 'Pet shop', LIVROS: 'Livros', AUTOMOTIVO: 'Automotivo', FERRAMENTAS: 'Ferramentas', MERCADO: 'Mercado', SUPERMERCADO: 'Supermercado', AUDIO: 'Áudio', TV_E_VIDEO: 'TV e vídeo', CAMERAS: 'Câmeras', ACESSORIOS: 'Acessórios', OUTROS: 'Outros'};
+const genericConnectorCategories = new Set(['GERAL', 'MLB_CATALOGO', 'AMAZON_BR', 'VAREJO_NACIONAL']);
+const titleCategoryHints = [
+  [/\b(smartphone|celular|iphone|galaxy|redmi|motorola|xiaomi|moto\s?g)\b/, 'Celulares'],
+  [/\b(fone|jbl|caixa de som|headset|earbuds|airpods|soundbar|microfone)\b/, 'Áudio'],
+  [/\b(smart\s?tv|oled|qled|televisor|tv\s+\d+)\b/, 'TV e vídeo'],
+  [/\b(notebook|monitor|ssd|teclado|mouse|placa de video|rtx|ryzen|processador|memoria ram|roteador)\b/, 'Informática'],
+  [/\b(console|playstation|ps5|xbox|nintendo|switch|controle)\b/, 'Games'],
+  [/\b(air\s?fryer|cafeteira|aspirador|fritadeira|liquidificador|batedeira|robo aspirador)\b/, 'Eletroportáteis'],
+];
 
-// "CELULARES_E_SMARTPHONES" → "Celulares e smartphones"; textos normais ficam como estão.
-function prettyCategory(v) {
+function inferCategoryFromTitle(title) {
+  if (!title) return 'Outros';
+  const norm = plain(title).toLowerCase();
+  for (const [re, cat] of titleCategoryHints) {
+    if (re.test(norm)) return cat;
+  }
+  return 'Outros';
+}
+
+// "CELULARES_E_SMARTPHONES" → "Celulares e smartphones"; códigos internos genéricos viram categoria inferida pelo título.
+function prettyCategory(v, title) {
   const t = text(v);
-  if (!t) return t;
-  const known = categoryNames[plain(t).toUpperCase().replace(/[\s-]+/g, '_')];
+  if (!t) return inferCategoryFromTitle(title);
+  const key = plain(t).toUpperCase().replace(/[\s-]+/g, '_');
+  if (genericConnectorCategories.has(key)) return inferCategoryFromTitle(title);
+  const known = categoryNames[key];
   if (known) return known;
   if (!/^[A-Z0-9_\s-]+$/.test(t)) return t;
   const s = t.replace(/[_-]+/g, ' ').toLowerCase().trim();
@@ -145,13 +165,17 @@ export function adaptOffer(raw, fetchedAt = new Date().toISOString()) {
   const heat = Number(pick(raw, ['heat', 'qualityScore', 'scoreQualidade', 'calor', 'temperatura', 'score', 'pontuacao']));
   delete x.qualityScore;
 
+  const explicitOriginal = has(originalRaw) ? parseMoney(originalRaw) : NaN;
+  const fallbackOriginal = x.medianPrice30d > price ? x.medianPrice30d : price;
+  const originalPrice = Number.isFinite(explicitOriginal) && explicitOriginal > 0 ? explicitOriginal : fallbackOriginal;
+
   return {
     id: has(rawId) ? String(rawId) : store && (externalId || title) ? slug(store + '-' + (externalId || title)) : undefined,
     title,
     store,
-    category: prettyCategory(pick(raw, ['category.canonicalCategory', 'canonicalCategory', 'categoriaCanonica', 'category', 'categoria'])) || 'Outros',
+    category: prettyCategory(pick(raw, ['category.canonicalCategory', 'canonicalCategory', 'categoriaCanonica', 'category', 'categoria']), title) || 'Outros',
     type: text(pick(raw, ['type', 'tipo', 'tipoOferta', 'tipo_oferta', 'offerType'])) || (couponCode ? 'Cupom' : international ? 'Internacional' : 'Desconto direto'),
-    originalPrice: has(originalRaw) ? parseMoney(originalRaw) : price,
+    originalPrice,
     price,
     risk: has(explicitRisk) ? normalizeRisk(explicitRisk) : derived.risk,
     riskReason: text(pick(raw, ['riskReason', 'justificativaRisco', 'justificativa', 'motivoRisco', 'motivo'])) || derived.reason,
