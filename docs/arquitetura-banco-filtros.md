@@ -186,7 +186,7 @@ Cada registro representa um ponto temporal válido (`preco_atual > 0`) gravado a
 
 ### Etapa 1 — Provisionamento da Instância e Extensões
 
-No PostgreSQL 16+ (container `postgres:16-alpine` do `docker-compose.proposto.yml` ou instalação nativa), criar o banco `catalogo` em `UTF8` e habilitar `pg_trgm`:
+No PostgreSQL 16+ (container `postgres:16-alpine` do `docker-compose.yml` ou instalação nativa), criar o banco `catalogo` em `UTF8` e habilitar `pg_trgm`:
 
 ```sql
 CREATE DATABASE catalogo WITH ENCODING 'UTF8';

@@ -24,6 +24,8 @@ O navegador fala só com o servidor da vitrine (`GET /api/offers`). O servidor c
 | `CACHE_MS` | Cache da resposta no servidor, para que o polling dos navegadores não sobrecarregue os conectores | `20000` |
 | `PORT` | Porta da vitrine | `3000` |
 
+> Também está disponível o endpoint leve `GET /health` para checagens de saúde em container/CI.
+
 **Recomendado: ofertas aprovadas pela API de Filtros (Serviço 2, porta 8081).**
 ```powershell
 $env:API_URL = 'http://localhost:8081/api/v1/filter/offers?status=APPROVED&onlyNotExpired=true&onlyInStock=true&size=100'

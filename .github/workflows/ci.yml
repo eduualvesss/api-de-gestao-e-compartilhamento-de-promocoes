@@ -1,0 +1,56 @@
+name: Achôu CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-java:
+    name: Backend Java 25 (Busca & Filtros)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Testar API de Catálogo e Busca (raiz)
+        run: |
+          chmod +x mvnw
+          ./mvnw -B test
+
+      - name: Testar API de Filtros (api-filtros)
+        run: |
+          cd api-filtros
+          chmod +x mvnw
+          ./mvnw -B test
+
+  vitrine-node:
+    name: Vitrine Achôu (Node.js 22)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: achou-vitrine
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: achou-vitrine/package-lock.json
+
+      - name: Instalar, validar sintaxe e testar vitrine
+        run: |
+          npm ci
+          npm run build
+          npm test

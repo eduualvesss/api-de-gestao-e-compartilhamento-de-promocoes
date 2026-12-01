@@ -1,23 +1,23 @@
 # ==============================================================================
-# DOCKER COMPOSE PROPOSTO — PIPELINE DE PROMOÇÕES (4 SERVIÇOS + CACHE)
+# DOCKER COMPOSE — ECOSSISTEMA ACHÔU (Busca -> Filtros -> Banco -> Vitrine)
 # ==============================================================================
-# Como usar apenas o Banco + Cache + API de Gestão/Busca (disponíveis hoje):
+# Subir banco, cache, API de Busca (:8080), API de Filtros (:8081) e Vitrine (:3000):
 #   cp .env.example .env
-#   docker compose -f docker-compose.proposto.yml up -d postgres redis api-busca
+#   docker compose up -d --build
 #
-# Como subir o pipeline completo quando os repositórios irmãos estiverem presentes:
-#   docker compose -f docker-compose.proposto.yml --profile full-pipeline up -d
+# Para incluir a API de Compartilhamento (quando ../api-compartilhamento existir):
+#   docker compose --profile share up -d --build
 # ==============================================================================
 
-name: pipeline-promocoes
+name: achou
 
 services:
   # ----------------------------------------------------------------------------
-  # SERVIÇO 3: BANCO DE DADOS COMPARTILHADO (PostgreSQL 16)
+  # SERVIÇO DE DADOS: PostgreSQL 16 Compartilhado
   # ----------------------------------------------------------------------------
   postgres:
     image: postgres:16-alpine
-    container_name: promo-postgres
+    container_name: achou-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-catalogo}
@@ -34,14 +34,14 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - promo-net
+      - achou-net
 
   # ----------------------------------------------------------------------------
-  # CAMADA DE CACHE E DEDUPLICAÇÃO DISTRIBUÍDA (Redis 7 - Opcional/Recomendado)
+  # CACHE DISTRIBUÍDO: Redis 7 (Opcional / Recomendado)
   # ----------------------------------------------------------------------------
   redis:
     image: redis:7-alpine
-    container_name: promo-redis
+    container_name: achou-redis
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"
@@ -53,16 +53,15 @@ services:
       timeout: 3s
       retries: 10
     networks:
-      - promo-net
+      - achou-net
 
   # ----------------------------------------------------------------------------
-  # SERVIÇO 1: API DE GESTÃO E BUSCA DE PROMOÇÕES (Este Repositório)
+  # SERVIÇO 1: API DE CATÁLOGO E BUSCA DE PROMOÇÕES (:8080)
   # ----------------------------------------------------------------------------
   api-busca:
-    image: maven:3.9.9-eclipse-temurin-17
-    container_name: promo-api-busca
-    working_dir: /workspace
-    command: mvn spring-boot:run -Dspring-boot.run.jvmArguments="-Dfile.encoding=UTF-8"
+    build:
+      context: .
+    container_name: achou-api-busca
     restart: unless-stopped
     depends_on:
       postgres:
@@ -71,13 +70,14 @@ services:
         condition: service_healthy
     environment:
       SERVER_PORT: 8080
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-catalogo}
       DB_USERNAME: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
-      FILTER_API_ENABLED: ${FILTER_API_ENABLED:-false}
+      FILTER_API_ENABLED: ${FILTER_API_ENABLED:-true}
       FILTER_API_BASE_URL: ${FILTER_API_BASE_URL_DOCKER:-http://api-filtros:8081}
-      FILTER_API_KEY: ${FILTER_API_KEY:-}
+      FILTER_API_KEY: ${FILTER_API_KEY:-${FILTER_INTERNAL_API_KEY:-}}
       CURRENCY_USD_BRL_RATE: ${CURRENCY_USD_BRL_RATE:-5.75}
       RETAILER_SHOPEE_ENABLED: ${RETAILER_SHOPEE_ENABLED:-true}
       RETAILER_SHOPEE_SANDBOX_MODE: ${RETAILER_SHOPEE_SANDBOX_MODE:-false}
@@ -115,9 +115,6 @@ services:
       RETAILER_NETSHOES_SANDBOX_MODE: ${RETAILER_NETSHOES_SANDBOX_MODE:-false}
     ports:
       - "${SERVER_PORT:-8080}:8080"
-    volumes:
-      - ./:/workspace
-      - maven_repo:/root/.m2
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
       interval: 15s
@@ -125,17 +122,15 @@ services:
       retries: 10
       start_period: 40s
     networks:
-      - promo-net
+      - achou-net
 
   # ----------------------------------------------------------------------------
-  # SERVIÇO 2: API DE FILTROS (./api-filtros)
-  # Habilitado com --profile full-pipeline
+  # SERVIÇO 2: API DE FILTROS ANTIFRAUDE (./api-filtros, :8081)
   # ----------------------------------------------------------------------------
   api-filtros:
-    profiles: ["full-pipeline"]
     build:
       context: ./api-filtros
-    container_name: promo-api-filtros
+    container_name: achou-api-filtros
     restart: unless-stopped
     depends_on:
       postgres:
@@ -147,7 +142,7 @@ services:
       FILTER_DB_USERNAME: ${POSTGRES_USER:-postgres}
       FILTER_DB_PASSWORD: ${POSTGRES_PASSWORD}
       FILTER_JPA_DDL_AUTO: validate
-      FILTER_INTERNAL_API_KEY: ${FILTER_INTERNAL_API_KEY}
+      FILTER_INTERNAL_API_KEY: ${FILTER_INTERNAL_API_KEY:-}
       FILTER_BLOCK_SANDBOX_OFFERS: ${FILTER_BLOCK_SANDBOX_OFFERS:-true}
       FILTER_MIN_REAL_DISCOUNT_PCT: ${FILTER_MIN_REAL_DISCOUNT_PCT:-15.0}
       FILTER_MIN_RATING: ${FILTER_MIN_RATING:-4.2}
@@ -163,17 +158,42 @@ services:
       timeout: 5s
       retries: 8
     networks:
-      - promo-net
+      - achou-net
 
   # ----------------------------------------------------------------------------
-  # SERVIÇO 4: API DE COMPARTILHAMENTO (Premissa Arquitetural - Fora deste repo)
-  # Habilitado com --profile full-pipeline quando ../api-compartilhamento existir
+  # FRONT-END: VITRINE PÚBLICA ACHÔU (./achou-vitrine, :3000)
+  # ----------------------------------------------------------------------------
+  achou-vitrine:
+    build:
+      context: ./achou-vitrine
+    container_name: achou-vitrine
+    restart: unless-stopped
+    depends_on:
+      api-filtros:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      API_URL: ${VITRINE_API_URL:-http://api-filtros:8081/api/v1/filter/offers?status=APPROVED&onlyNotExpired=true&onlyInStock=true&size=100}
+      API_KEY: ${FILTER_INTERNAL_API_KEY:-}
+      CACHE_MS: ${CACHE_MS:-20000}
+    ports:
+      - "${VITRINE_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - achou-net
+
+  # ----------------------------------------------------------------------------
+  # SERVIÇO 4: API DE COMPARTILHAMENTO (Opcional / Repositório irmão)
   # ----------------------------------------------------------------------------
   api-compartilhamento:
-    profiles: ["full-pipeline"]
+    profiles: ["share"]
     build:
       context: ../api-compartilhamento
-    container_name: promo-api-compartilhamento
+    container_name: achou-api-compartilhamento
     restart: unless-stopped
     depends_on:
       postgres:
@@ -201,14 +221,12 @@ services:
       timeout: 5s
       retries: 8
     networks:
-      - promo-net
+      - achou-net
 
 volumes:
   postgres_data:
   redis_data:
-  maven_repo:
 
 networks:
-  promo-net:
+  achou-net:
     driver: bridge
-

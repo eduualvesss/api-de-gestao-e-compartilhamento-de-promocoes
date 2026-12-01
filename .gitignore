@@ -34,9 +34,15 @@ buildNumber.properties
 .DS_Store
 Thumbs.db
 
+# Node / Vitrine
+node_modules/
+
 # Diretório e zip do maven wrapper criados localmente
 maven_dir/
 maven.zip
+
+# Artefatos locais de tooling
+.github/modernize/
 
 # Variáveis de ambiente locais e segredos (nunca versionar)
 .env

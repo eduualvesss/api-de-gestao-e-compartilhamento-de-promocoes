@@ -2,7 +2,7 @@
 
 Este documento descreve **como a API de Filtragem de Promoções (`api-filtros`) opera internamente**, suas regras de avaliação e pontuação, e **como ocorre toda a comunicação entre a aplicação Spring Boot e o banco de dados** (PostgreSQL 16 em produção e H2 em modo PostgreSQL no perfil `local`).
 
-> Para o guia de provisionamento, DDL completo, scripts de roles/permissões, tuning e particionamento do banco, consulte [ARQUITETURA-BANCO-DE-DADOS-FILTROS.md](file:///c:/Users/monitoria/Desktop/API/api-de-gestao-e-compartilhamento-de-promocoes/ARQUITETURA-BANCO-DE-DADOS-FILTROS.md).
+> Para o guia de provisionamento, DDL completo, scripts de roles/permissões, tuning e particionamento do banco, consulte [arquitetura-banco-filtros.md](arquitetura-banco-filtros.md).
 
 ---
 

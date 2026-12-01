@@ -82,7 +82,7 @@ Conforme a regra onde o **código prevalece**:
 - Persistência em Redis das *feature flags* alteradas em runtime (`PATCH /lojas/{loja}/ativar|desativar|modo`) caso a API de Busca escale horizontalmente para múltiplas réplicas (hoje o estado em runtime é mantido em memória por instância e inicializado via variáveis de ambiente `*_ENABLED` / `*_SANDBOX_MODE`).
 - Agendador periódico (`@Scheduled`) de varredura automática por lista de termos — hoje o disparo pode ser acionado sob demanda ou por *cron* externo chamando `POST /ofertas/coletar-e-filtrar`.
 
-### 3.2. Fora do Escopo (registrado em `PENDENCIAS-OUTROS-SERVICOS.md`)
+### 3.2. Fora do Escopo (registrado em `pendencias-outros-servicos.md`)
 - Criação/disponibilização dos repositórios e imagens da **API de Filtros** (`:8081`) e da **API de Compartilhamento** (`:8082`), ausentes no workspace local.
 - Migrations Flyway/Liquibase no PostgreSQL compartilhado para suportar `UnifiedOffer` (`offers`, `offer_price_history`, `publication_log`) e substituição de `ddl-auto=update` por `validate`.
 - Provisionamento humano das credenciais oficiais de afiliados (Shopee, AliExpress, Mercado Livre, Amazon Creators API, Lomadee) e canais (Telegram, WhatsApp Cloud API, Discord).

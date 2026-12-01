@@ -7,7 +7,7 @@
 > 2. **Contagem de endpoints originais:** O `.md` (linha 85) mencionou "17 endpoints", mas a soma real dos 5 controllers originais no código é de **20 endpoints** (`ProdutoController.java`: 5, `PrecoFinalController.java`: 1, `PromocaoController.java`: 5, `EstoqueController.java`: 3, `CatalogoController.java`: 6). Com a expansão desta branch (`feat/expansao-busca`), foram adicionados **9 novos endpoints** em `LojaConectorController` (`/lojas`, 6 rotas) e `BuscaOfertaController` (`/ofertas`, 3 rotas), totalizando **29 endpoints REST** + `/actuator/health`.
 > 3. **Contagem de tabelas JPA:** O `.md` (linha 128) citou "8 tabelas", mas o modelo JPA real em `src/main/java/com/ecommerce/catalogo/model/` mapeia **10 tabelas** (`produto`, `produto_fisico`, `produto_digital`, `promocao`, `desconto_percentual`, `desconto_quantidade`, `cupom_promocional`, `estoque`, `catalogo`, `catalogo_produto`).
 >
-> **Premissa Verificada sobre os Demais Serviços:** Os repositórios da **API de Filtros** e da **API de Compartilhamento** não estão presentes no workspace local (`c:\Users\Eduardo\Desktop\codigo\API de gestao`, e `c:\Users\Eduardo\Desktop\codigo\api` encontra-se vazio). Os requisitos de runtime/portas para os Serviços 2 e 4 abaixo seguem o contrato arquitetural estabelecido em `.env.example`, `docker-compose.proposto.yml` e `PENDENCIAS-OUTROS-SERVICOS.md`.
+> **Premissa Verificada sobre os Demais Serviços:** Os requisitos de runtime/portas para os serviços do ecossistema Achôu seguem o contrato arquitetural estabelecido em `.env.example`, `docker-compose.yml` e [pendencias-outros-servicos.md](pendencias-outros-servicos.md). A **API de Filtros** (`api-filtros/`) e a **Vitrine Achôu** (`achou-vitrine/`) já residem neste repositório; apenas a **API de Compartilhamento** permanece em repositório irmão opcional (`--profile share`).
 
 ---
 
@@ -22,7 +22,7 @@
   - Driver `org.postgresql:postgresql` (`42.7.4`) configurado em `pom.xml:34-38`.
   - **Estado atual no host:** Não instalado localmente (`psql` e serviço Windows `postgresql*` ausentes). Para desenvolvimento/smoke test imediato na máquina sem PostgreSQL, foi habilitado o perfil `local` com H2 em memória (`pom.xml:39-43` e `src/main/resources/application-local.properties:1-6`).
 - [ ] **Docker Engine 24+ e Docker Compose v2 (`docker compose`):**
-  - Necessários para subir o conjunto orquestrado via `docker-compose.proposto.yml`.
+  - Necessários para subir o conjunto orquestrado via `docker-compose.yml`.
   - **Estado atual no host:** Não instalado (`docker` ausente no `PATH` e em `C:\Program Files\Docker`).
 - [x] **Cliente HTTP CLI (`curl` / `Invoke-RestMethod`):**
   - Disponível nativamente no Windows (`curl.exe` / PowerShell) para smoke tests.
@@ -112,8 +112,8 @@
 | `RETAILER_<LOJA>_BRAND_ID` (`MAGALU`, `KABUM`, `CASASBAHIA`, `AMERICANAS`, `NETSHOES`) | Opcional | String | slug da marca | `src/main/resources/application.properties:77-93` |
 | `AWIN_API_URL` / `AWIN_OAUTH_TOKEN` / `AWIN_PUBLISHER_ID` | Opcional | URL / Token / ID | `https://api.awin.com` | `src/main/resources/application.properties:96-98` |
 
-### 3.2 Demais Serviços (Premissa Arquitetural — `.env.example` e `docker-compose.proposto.yml`)
-- **Banco de Dados (`postgres`):** `POSTGRES_DB` (`catalogo`), `POSTGRES_USER` (`postgres`), `POSTGRES_PASSWORD` (obrigatória, `docker-compose.proposto.yml:22`).
+### 3.2 Demais Serviços (`.env.example` e `docker-compose.yml`)
+- **Banco de Dados (`postgres`):** `POSTGRES_DB` (`catalogo`), `POSTGRES_USER` (`postgres`), `POSTGRES_PASSWORD` (obrigatória, `docker-compose.yml`).
 - **API de Filtros (`api-filtros`):** `FILTER_SERVER_PORT` (`8081`), `FILTER_DB_URL`, `FILTER_INTERNAL_API_KEY`, `FILTER_MIN_REAL_DISCOUNT_PCT` (`15.0`), `FILTER_MIN_RATING` (`4.2`), `FILTER_MIN_STOCK` (`3`), `SHARE_API_BASE_URL` (`http://localhost:8082`).
 - **API de Compartilhamento (`api-compartilhamento`):** `SHARE_SERVER_PORT` (`8082`), `SHARE_DB_URL`, `SEARCH_API_BASE_URL` (`http://localhost:8080`), `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `WHATSAPP_ENABLED`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`.
 
@@ -137,7 +137,7 @@
 
 - [ ] **Tipo e Versão:** PostgreSQL `16` (database `catalogo`, encoding `UTF-8`, timezone `America/Sao_Paulo`).
 - [ ] **String de Conexão Local:** `jdbc:postgresql://localhost:5432/catalogo` (`src/main/resources/application.properties:5`).
-- [ ] **String de Conexão na Rede Docker:** `jdbc:postgresql://postgres:5432/catalogo` (`docker-compose.proposto.yml:62`).
+- [ ] **String de Conexão na Rede Docker:** `jdbc:postgresql://postgres:5432/catalogo` (`docker-compose.yml`).
 - [ ] **Criação Inicial do Database:**
   ```sql
   CREATE DATABASE catalogo WITH ENCODING 'UTF8';
@@ -145,7 +145,7 @@
   ```
 - [ ] **Migrations / DDL:**
   - As 10 tabelas locais da API de Gestão são criadas automaticamente pelo Hibernate (`JPA_DDL_AUTO=update`, `application.properties:8`).
-  - As tabelas compartilhadas de ofertas filtradas e histórico de preços (`loja_parceira`, `oferta_externa`, `historico_preco_oferta`) estão documentadas prontas para execução em `PENDENCIAS-OUTROS-SERVICOS.md` (item `P-DB-01`).
+  - As tabelas compartilhadas de ofertas filtradas, histórico de preços e auditoria (`loja_parceira`, `oferta_externa`, `historico_preco_oferta`, `lote_avaliacao_filtro`, `item_avaliacao_filtro`) são gerenciadas via Flyway em `api-filtros/` e documentadas em [arquitetura-banco-filtros.md](arquitetura-banco-filtros.md) e [pendencias-outros-servicos.md](pendencias-outros-servicos.md) (item `P-DB-01`).
 - [x] **Alternativa Imediata Sem PostgreSQL (Perfil `local`):** H2 em memória em modo de compatibilidade PostgreSQL (`jdbc:h2:mem:catalogo_local;MODE=PostgreSQL` em `src/main/resources/application-local.properties:2`).
 
 ---
@@ -180,11 +180,11 @@
 # 1. Copie .env.example para .env e defina POSTGRES_PASSWORD
 Copy-Item .env.example .env
 
-# 2. Suba infraestrutura + API de Busca:
-docker compose -f docker-compose.proposto.yml up -d postgres redis api-busca
+# 2. Suba o ecossistema principal (PostgreSQL, Redis, API de Busca, API de Filtros e Vitrine Achôu):
+docker compose up -d --build
 
-# 3. (Quando ../api-filtros e ../api-compartilhamento estiverem disponíveis) Suba o pipeline completo:
-docker compose -f docker-compose.proposto.yml --profile full-pipeline up -d
+# 3. (Opcional, quando ../api-compartilhamento estiver disponível) Inclua a API de Compartilhamento:
+docker compose --profile share up -d --build
 ```
 
 ---
@@ -223,7 +223,7 @@ curl -s -X POST "http://localhost:8080/ofertas/coletar-e-filtrar?termo=JBL"
 |---|---|---|---|---|
 | **B-01** | Ausência de conectores de varejistas, normalizador, deduplicador e endpoints `/lojas` e `/ofertas` na API de Busca | **BLOQUEANTE** | **DENTRO** (API Busca) | **RESOLVIDO nesta branch (`feat/expansao-busca`).** |
 | **B-02** | Senha hardcoded em `application.properties` e impossibilidade de subir localmente sem PostgreSQL instalado no Windows | **BLOQUEANTE** | **DENTRO** (API Busca) | **RESOLVIDO nesta branch** via variáveis `${DB_*}` + perfil `local` (H2 em memória). |
-| **B-03** | Ausência dos repositórios/processos da **API de Filtros** (`:8081`) e **API de Compartilhamento** (`:8082`) no ambiente local | **BLOQUEANTE** (para o pipeline completo; **PARCIAL** para a API de Busca, que roda isolada) | **FORA** | Registrado em `PENDENCIAS-OUTROS-SERVICOS.md` (`P-FIL-01` a `P-SH-03`) e pré-mapeado em `docker-compose.proposto.yml`. |
+| **B-03** | Ausência do repositório/processo da **API de Compartilhamento** (`:8082`) no ambiente local (a **API de Filtros** `:8081` já está em `api-filtros/`) | **PARCIAL** (pipeline Busca → Filtros → Vitrine já opera completo) | **FORA** | Registrado em [pendencias-outros-servicos.md](pendencias-outros-servicos.md) (`P-SH-01` a `P-SH-03`) e pré-mapeado sob `--profile share` em `docker-compose.yml`. |
 | **B-04** | PostgreSQL e Docker Desktop não instalados na máquina Windows atual | **PARCIAL** (impede persistência em Postgres/Compose local, mas API roda via perfil `local`) | **FORA** (Infra Host) | Instalar Docker Desktop para Windows ou PostgreSQL 16 e preencher `.env`. |
 | **B-05** | Ausência de credenciais reais de afiliados configuradas no ambiente | **PARCIAL** (impede coleta `REAL`, mas modo `SANDBOX` explícito opera para testes) | **HUMANO** | Seguir a Seção 10 abaixo para emitir chaves oficiais e preencher `.env`. |
 | **B-06** | Redis para cache distribuído entre múltiplas réplicas da API de Busca | **OPCIONAL** | **DENTRO/INFRA** | Cache TTL em memória (`ConcurrentHashMap` em `OfferDeduplicator.java`) já atende instância única; Redis incluído no Compose para escala horizontal futura. |

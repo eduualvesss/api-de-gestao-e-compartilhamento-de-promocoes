@@ -1,6 +1,6 @@
 # API de Filtragem de Promoções (`api-filtros-promocoes`)
 
-Serviço 2 do pipeline de promoções (`Busca -> Filtros -> Banco de Dados -> Compartilhamento`), construído em **Java 17 + Spring Boot 3.3.4 + Spring Data JPA + Flyway**.
+Serviço 2 do pipeline **Achôu** (`Busca -> Filtros -> Banco de Dados -> Vitrine / Compartilhamento`), construído em **Java 25 LTS + Spring Boot 3.5.16 + Spring Data JPA + Flyway**.
 
 ## Responsabilidades no Pipeline
 1. Receber lotes normalizados (`UnifiedOffer`) da API de Busca (`POST /api/v1/filter/offers:evaluate-batch`), autenticando `X-Internal-Api-Key` e garantindo idempotência via `X-Idempotency-Key`.
@@ -26,12 +26,12 @@ Serviço 2 do pipeline de promoções (`Busca -> Filtros -> Banco de Dados -> Co
 ## Como Executar Localmente (PowerShell)
 ```powershell
 # Perfil local (H2 em modo PostgreSQL + Flyway)
-$env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-25.0.4"
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 
 # Build e testes automatizados
-$env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-25.0.4"
 .\mvnw.cmd clean test package
 ```
 
-Para detalhes completos da modelagem, DDL PostgreSQL 16, índices e segurança do banco, consulte [ARQUITETURA-BANCO-DE-DADOS-FILTROS.md](../ARQUITETURA-BANCO-DE-DADOS-FILTROS.md).
+Para detalhes completos da modelagem, DDL PostgreSQL 16, índices e segurança do banco, consulte [docs/arquitetura-banco-filtros.md](../docs/arquitetura-banco-filtros.md).
