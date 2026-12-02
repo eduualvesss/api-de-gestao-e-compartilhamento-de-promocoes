@@ -99,9 +99,11 @@ const fmt = n => n.toLocaleString('pt-BR', {maximumFractionDigits: 1});
 
 /**
  * Risco a partir dos critérios auditáveis do próprio back-end (regra documentada no README):
- *  - APPROVED + desconto real verificado pelo histórico → BAIXO
- *  - APPROVED sem histórico suficiente para verificar   → MODERADO
- *  - sem veredito do filtro na resposta                  → INDETERMINADO
+ *  - APPROVED + desconto real verificado pelo histórico                          → BAIXO
+ *  - APPROVED sem histórico, vendedor não oficial e sinais fracos de confiança
+ *    (nota de qualidade < 60, < 50 avaliações ou nota < 4,3)                     → ALTO
+ *  - APPROVED sem histórico suficiente para verificar (demais casos)             → MODERADO
+ *  - sem veredito do filtro na resposta                                          → INDETERMINADO
  * REJECTED/EXPIRED não chegam aqui (são bloqueadas antes).
  */
 function deriveRisk(status, x) {
@@ -112,8 +114,22 @@ function deriveRisk(status, x) {
   const score = x.qualityScore !== undefined ? ` (nota de qualidade ${Math.round(x.qualityScore)}/100)` : '';
   if (status === 'APPROVED' && x.discountVerified)
     return {risk: 'BAIXO', reason: [`Aprovada pelo filtro antifraude${score}. Desconto real${x.realDiscount ? ` de ${fmt(x.realDiscount)}%` : ''} confirmado pelo histórico de preços.`, ...facts].join(' ')};
-  if (status === 'APPROVED')
+  if (status === 'APPROVED') {
+    const lowScore = x.qualityScore !== undefined && x.qualityScore < 60;
+    const lowReviews = x.reviews !== undefined && x.reviews < 50;
+    const borderlineRating = x.rating !== undefined && x.rating < 4.3;
+    if (!x.officialStore && (lowScore || lowReviews || borderlineRating)) {
+      const alerts = [];
+      if (lowScore) alerts.push('pontuação de qualidade baixa');
+      if (lowReviews) alerts.push('poucas avaliações');
+      if (borderlineRating) alerts.push('avaliação no limite mínimo');
+      return {
+        risk: 'ALTO',
+        reason: [`Aprovada no limite pelo filtro antifraude${score}, sem histórico de preços e de vendedor não oficial (${alerts.join(', ')}).`, ...facts].join(' '),
+      };
+    }
     return {risk: 'MODERADO', reason: [`Aprovada pelo filtro antifraude${score}, mas ainda sem histórico suficiente para confirmar o desconto anunciado.`, ...facts].join(' ')};
+  }
   return {risk: 'INDETERMINADO', reason: ['Oferta coletada na loja, ainda sem avaliação do filtro antifraude.', ...facts].join(' ')};
 }
 

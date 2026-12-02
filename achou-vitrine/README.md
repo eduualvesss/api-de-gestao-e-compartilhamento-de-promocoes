@@ -63,7 +63,8 @@ A vitrine não inventa reputação: o risco sai dos critérios auditáveis do pr
 | Situação no back-end | Risco exibido |
 |---|---|
 | `filterStatus = APPROVED` e `realDiscountVerified = true` | Baixo |
-| `APPROVED` sem histórico para verificar o desconto (cold start) | Moderado |
+| `APPROVED` sem histórico, vendedor não oficial e sinais fracos (nota < 60, < 50 avaliações ou avaliação < 4,3) | Alto |
+| `APPROVED` sem histórico para verificar o desconto (demais casos em cold start) | Moderado |
 | Sem veredito do filtro (ex.: API de Busca) | Indeterminado |
 | `REJECTED` ou `EXPIRED` | **não é exibida** |
 | Campo `risk`/`risco` explícito na resposta | usa o valor informado |

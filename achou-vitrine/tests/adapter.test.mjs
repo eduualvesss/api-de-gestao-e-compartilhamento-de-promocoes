@@ -186,3 +186,42 @@ test('categorias genéricas dos conectores, originalPrice 0 e installmentText na
   assert.equal(offers[2].category, 'Games');
   assert.equal(offers[3].category, 'Informática');
 });
+
+test('risco ALTO quando APPROVED sem histórico, vendedor não oficial e sinais fracos', () => {
+  const {offers} = normalizeOffers({
+    content: [
+      {
+        ...filtrada,
+        id: 'hr1',
+        externalId: 'HR-1',
+        isOfficialStore: false,
+        sellerName: 'Loja Terceira',
+        realDiscountVerified: false,
+        realDiscountPercentage: null,
+        historicalLowestPrice90d: null,
+        qualityScore: 50.4,
+        reviewsCount: 12,
+        averageStars: 4.2,
+      },
+      {
+        ...filtrada,
+        id: 'mod1',
+        externalId: 'MOD-1',
+        isOfficialStore: false,
+        sellerName: 'Indicado Confiável',
+        realDiscountVerified: false,
+        realDiscountPercentage: null,
+        historicalLowestPrice90d: null,
+        qualityScore: 79,
+        reviewsCount: 410,
+        averageStars: 4.7,
+      },
+    ],
+  });
+  assert.equal(offers.length, 2);
+  assert.equal(offers[0].risk, 'ALTO');
+  assert.match(offers[0].riskReason, /pontuação de qualidade baixa/);
+  assert.match(offers[0].riskReason, /poucas avaliações/);
+  assert.match(offers[0].riskReason, /avaliação no limite mínimo/);
+  assert.equal(offers[1].risk, 'MODERADO');
+});
