@@ -260,6 +260,10 @@ class FilterApiIntegrationTest {
         mockMvc.perform(get("/api/v1/filter/rota-inexistente")
                         .header("X-Internal-Api-Key", "secret-filter-test-key"))
                 .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/filtros/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
     }
 
     private UnifiedOfferDto sampleRealOffer(

@@ -30,19 +30,7 @@
     "api-filtros": {
       "runtime": "container",
       "root": "api-filtros/",
-      "entrypoint": "Dockerfile",
-      "routes": [
-        {
-          "src": "/api/filtros/health",
-          "transforms": [
-            {
-              "type": "request.path",
-              "op": "set",
-              "args": "/actuator/health"
-            }
-          ]
-        }
-      ]
+      "entrypoint": "Dockerfile"
     }
   },
   "rewrites": [
