@@ -2,9 +2,9 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {demoSnapshot} from './src/demo.mjs';
 import {normalizeOffers} from './src/adapter.mjs';
+import {resolveUpstreamConfig} from './src/upstream.mjs';
 
-const base = process.env.API_URL;
-const apiKey = process.env.API_KEY;                         // X-Internal-Api-Key da API de Filtros (fica só no servidor)
+const {upstreamUrl: base, apiKey, timeoutMs} = resolveUpstreamConfig(process.env); // X-Internal-Api-Key da API de Filtros (fica só no servidor)
 const cacheMs = Math.max(0, Number(process.env.CACHE_MS ?? 20000)); // protege os conectores do polling dos navegadores
 const routes = {'/': 'index.html', '/app.js': 'app.js', '/domain.js': 'domain.js', '/style.css': 'style.css'};
 const types = {html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', webp: 'image/webp'};
@@ -15,7 +15,7 @@ async function fetchUpstream() {
   try {
     const headers = {Accept: 'application/json'};
     if (apiKey) headers['X-Internal-Api-Key'] = apiKey;
-    const response = await fetch(base, {signal: AbortSignal.timeout(8000), headers});
+    const response = await fetch(base, {signal: AbortSignal.timeout(timeoutMs), headers});
     if (!response.ok) throw Error('upstream HTTP ' + response.status);
     const result = normalizeOffers(await response.json(), fetchedAt);
     if (!result) throw Error('contrato: nenhuma lista de ofertas na resposta');
